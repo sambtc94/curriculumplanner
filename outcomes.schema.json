@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "outcomes.schema.json",
+  "title": "Curriculum Planner outcome library",
+  "description": "The syllabus outcomes the planner offers, kept in outcomes.json beside index.html and loaded when the page opens. A subject is described as a list of courses, each with its outcomes. Outcome codes must be unique across the whole file, and course ids must stay stable once plans use them: saved plans refer to courses by id and to outcomes by code, so renaming either hides existing mappings.",
+  "type": "object",
+  "required": ["focusAreas", "courses"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "subject": {
+      "type": "string",
+      "description": "Subject name, for people reading the file, e.g. Mathematics."
+    },
+    "focusAreas": {
+      "description": "Heading code to display name. Outcomes that give a focusArea are listed under these headings in the mapping sheets and the library: focus areas or strands for a stage, or year levels within a Stage 6 course such as Year 11 and Year 12 – Standard 2.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9-]+$" },
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "shared": {
+      "description": "Outcomes that apply to every course and are ticked for every topic, such as Working Mathematically. Leave empty for subjects without one.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/outcome" }
+    },
+    "courses": {
+      "description": "Courses in display order. A year group is assigned to one course, and each course gets its own outcomes mapping sheet.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/course" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "outcome": {
+      "type": "object",
+      "required": ["code", "statement"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$",
+          "description": "Syllabus outcome code, unique across the file, e.g. MA4-ALG-C-01."
+        },
+        "focusArea": {
+          "type": "string",
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "A key of focusAreas, used as the subheading this outcome sits under. Omit when the course needs no subheadings (the course name is used instead)."
+        },
+        "statement": {
+          "$ref": "#/$defs/text",
+          "description": "The outcome wording, as it follows 'A student:'."
+        },
+        "pathway": {
+          "enum": ["C", "P"],
+          "description": "For courses with core and pathway outcomes (NSW Stage 5): C = core, P = pathway. P outcomes are not suggested automatically and are left out of the core mapping sheet unless ticked."
+        },
+        "tags": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" },
+          "description": "Short labels shown beside a pathway outcome, e.g. Stn, Adv, Ext."
+        },
+        "keywords": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" },
+          "description": "Lower-case words or phrases. When a topic name contains any of them the outcome is suggested for that topic. Matching is a plain substring test, so 'angle' also matches 'triangles'. Suggestions come from the year group's course (and any pathway course offered inside it), so within Standard a Year 11 topic can also be offered Year 12 outcomes that share a keyword."
+        }
+      }
+    },
+    "course": {
+      "type": "object",
+      "required": ["id", "name", "outcomes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "Stable identifier stored in plans, e.g. S4, STD."
+        },
+        "aliases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "description": "Former ids for this course. Plans saved with one of these ids are moved to this course when loaded, e.g. STD11, STD1 and STD2 after they were merged into STD."
+        },
+        "name": {
+          "$ref": "#/$defs/text",
+          "description": "Shown in the year-group course dropdown, the mapping tab, the library and the topic editor, and in capitals in the mapping-sheet title, e.g. Standard."
+        },
+        "pathways": {
+          "type": "boolean",
+          "description": "True when topics in this course are mapped per ability pathway (Core, Life Skills, Path A…). Leave out for courses where one outcome set applies to everyone, such as Stage 6."
+        },
+        "pathwayFor": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/id" },
+          "description": "Makes this a pathway course: its outcomes are offered inside topics of the listed courses rather than to a year group directly, e.g. Life Skills 7–10 inside Stage 4 and Stage 5. Requires pathway."
+        },
+        "pathway": {
+          "$ref": "#/$defs/id",
+          "description": "With pathwayFor: the plan pathway id whose column shows these outcomes, e.g. LS."
+        },
+        "outcomes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/outcome" },
+          "description": "Outcomes in syllabus order."
+        }
+      },
+      "dependentRequired": { "pathwayFor": ["pathway"], "pathway": ["pathwayFor"] }
+    }
+  }
+}

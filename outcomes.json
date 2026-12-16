@@ -1,0 +1,1671 @@
+{
+  "$schema": "./outcomes.schema.json",
+  "subject": "Mathematics",
+  "focusAreas": {
+    "WM": "Working Mathematically",
+    "ALG": "Algebraic Techniques",
+    "ANG": "Angle Relationships",
+    "ARE": "Area",
+    "CIR": "Circle Geometry",
+    "DAT": "Data",
+    "EQU": "Equations",
+    "FIN": "Financial Mathematics",
+    "FNC": "Functions and Other Graphs",
+    "FRC": "Fractions, Decimals and Percentages",
+    "GEO": "Geometrical Figures",
+    "IND": "Indices",
+    "INT": "Computation with Integers",
+    "LEN": "Length",
+    "LIN": "Linear Relationships",
+    "LOG": "Logarithms",
+    "MAG": "Numbers of Any Magnitude",
+    "NET": "Networks",
+    "NLI": "Non-linear Relationships",
+    "POL": "Polynomials",
+    "PRO": "Probability",
+    "PYT": "Pythagoras' Theorem",
+    "RAT": "Ratios and Rates",
+    "TRG": "Trigonometry",
+    "VOL": "Volume",
+    "LS-LAN": "Language of number",
+    "LS-COU": "Counting",
+    "LS-REP": "Representing numbers",
+    "LS-COM": "Comparing and ordering",
+    "LS-FRC": "Fractions",
+    "LS-DEP": "Decimals and percentages",
+    "LS-ADS": "Addition and subtraction",
+    "LS-MDI": "Multiplication and division",
+    "LS-FIN": "Financial mathematics",
+    "LS-PAT": "Patterns",
+    "LS-TIM": "Time",
+    "LS-LEN": "Length",
+    "LS-VOL": "Volume, capacity and mass",
+    "LS-ARE": "Area",
+    "LS-GEO": "2D shapes and 3D objects",
+    "LS-POS": "Position",
+    "LS-DAT": "Data",
+    "LS-PRO": "Probability",
+    "STD-11": "Year 11",
+    "STD-S1": "Year 12 – Standard 1",
+    "STD-S2": "Year 12 – Standard 2",
+    "ADV-11": "Year 11",
+    "ADV-12": "Year 12",
+    "EX1-11": "Year 11",
+    "EX1-12": "Year 12",
+    "EX2-12": "Year 12"
+  },
+  "shared": [
+    {
+      "code": "MAO-WM-01",
+      "focusArea": "WM",
+      "statement": "develops understanding and fluency in mathematics through exploring and connecting mathematical concepts, choosing and applying mathematical techniques to solve problems, and communicating their thinking and reasoning coherently and clearly"
+    }
+  ],
+  "courses": [
+    {
+      "id": "S4",
+      "name": "Stage 4 (Years 7–8)",
+      "pathways": true,
+      "outcomes": [
+        {
+          "code": "MA4-ALG-C-01",
+          "focusArea": "ALG",
+          "statement": "generalises number properties to operate with algebraic expressions including expansion and factorisation",
+          "keywords": [
+            "algebra",
+            "express"
+          ]
+        },
+        {
+          "code": "MA4-ANG-C-01",
+          "focusArea": "ANG",
+          "statement": "applies angle relationships to solve problems, including those related to transversals on sets of parallel lines",
+          "keywords": [
+            "angle"
+          ]
+        },
+        {
+          "code": "MA4-ARE-C-01",
+          "focusArea": "ARE",
+          "statement": "applies knowledge of area and composite area involving triangles, quadrilaterals and circles to solve problems",
+          "keywords": [
+            "area",
+            "surface"
+          ]
+        },
+        {
+          "code": "MA4-DAT-C-01",
+          "focusArea": "DAT",
+          "statement": "classifies and displays data using a variety of graphical representations",
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MA4-DAT-C-02",
+          "focusArea": "DAT",
+          "statement": "analyses simple datasets using measures of centre, range and shape of the data",
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MA4-EQU-C-01",
+          "focusArea": "EQU",
+          "statement": "solves linear equations of up to 2 steps and quadratic equations of the form ax² = c",
+          "keywords": [
+            "equation"
+          ]
+        },
+        {
+          "code": "MA4-FRC-C-01",
+          "focusArea": "FRC",
+          "statement": "represents and operates with fractions, decimals and percentages to solve problems",
+          "keywords": [
+            "decimal",
+            "fdp",
+            "fin",
+            "fraction",
+            "percent"
+          ]
+        },
+        {
+          "code": "MA4-GEO-C-01",
+          "focusArea": "GEO",
+          "statement": "identifies and applies the properties of triangles and quadrilaterals to solve problems",
+          "keywords": [
+            "congru",
+            "geomet",
+            "quad",
+            "shape",
+            "similar",
+            "triang"
+          ]
+        },
+        {
+          "code": "MA4-IND-C-01",
+          "focusArea": "IND",
+          "statement": "operates with primes and roots, positive-integer and zero indices involving numerical bases and establishes the relevant index laws",
+          "keywords": [
+            "index",
+            "indices",
+            "power",
+            "surd"
+          ]
+        },
+        {
+          "code": "MA4-INT-C-01",
+          "focusArea": "INT",
+          "statement": "compares, orders and calculates with integers to solve problems",
+          "keywords": [
+            "calc",
+            "directed",
+            "integer",
+            "negative"
+          ]
+        },
+        {
+          "code": "MA4-LEN-C-01",
+          "focusArea": "LEN",
+          "statement": "applies knowledge of the perimeter of plane shapes and the circumference of circles to solve problems",
+          "keywords": [
+            "circumference",
+            "length",
+            "perimeter"
+          ]
+        },
+        {
+          "code": "MA4-LIN-C-01",
+          "focusArea": "LIN",
+          "statement": "creates and displays number patterns and finds graphical solutions to problems involving linear relationships",
+          "keywords": [
+            "linear"
+          ]
+        },
+        {
+          "code": "MA4-PRO-C-01",
+          "focusArea": "PRO",
+          "statement": "solves problems involving the probabilities of simple chance experiments",
+          "keywords": [
+            "chance",
+            "prob"
+          ]
+        },
+        {
+          "code": "MA4-PYT-C-01",
+          "focusArea": "PYT",
+          "statement": "applies Pythagoras' theorem to solve problems in various contexts",
+          "keywords": [
+            "pythag"
+          ]
+        },
+        {
+          "code": "MA4-RAT-C-01",
+          "focusArea": "RAT",
+          "statement": "solves problems involving ratios and rates, and analyses distance–time graphs",
+          "keywords": [
+            "rate",
+            "ratio",
+            "speed"
+          ]
+        },
+        {
+          "code": "MA4-VOL-C-01",
+          "focusArea": "VOL",
+          "statement": "applies knowledge of volume and capacity to solve problems involving right prisms and cylinders",
+          "keywords": [
+            "capacity",
+            "volume"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "Stage 5 (Years 9–10)",
+      "pathways": true,
+      "outcomes": [
+        {
+          "code": "MA5-FIN-C-01",
+          "focusArea": "FIN",
+          "statement": "solves financial problems involving simple interest, earning money and spending money",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "fin",
+            "percent"
+          ]
+        },
+        {
+          "code": "MA5-FIN-C-02",
+          "focusArea": "FIN",
+          "statement": "solves financial problems involving compound interest and depreciation",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "fin",
+            "percent"
+          ]
+        },
+        {
+          "code": "MA5-ALG-C-01",
+          "focusArea": "ALG",
+          "statement": "simplifies algebraic fractions, and expands and factorises quadratic expressions",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "algebra",
+            "express"
+          ]
+        },
+        {
+          "code": "MA5-ALG-P-01",
+          "focusArea": "ALG",
+          "statement": "simplifies algebraic fractions involving indices, and expands and factorises algebraic expressions",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-ALG-P-02",
+          "focusArea": "ALG",
+          "statement": "operates with algebraic fractions, and expands and factorises a range of algebraic expressions",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-RAT-P-01",
+          "focusArea": "RAT",
+          "statement": "solves problems involving direct and inverse variation and their graphical representations",
+          "pathway": "P",
+          "tags": [
+            "Stn",
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-RAT-P-02",
+          "focusArea": "RAT",
+          "statement": "analyses and constructs graphs relating to rates of change",
+          "pathway": "P",
+          "tags": [
+            "Stn",
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-IND-C-01",
+          "focusArea": "IND",
+          "statement": "simplifies algebraic expressions involving positive-integer and zero indices, and establishes the meaning of negative indices for numerical bases",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "index",
+            "indices",
+            "power",
+            "surd"
+          ]
+        },
+        {
+          "code": "MA5-IND-P-01",
+          "focusArea": "IND",
+          "statement": "applies the index laws to operate with algebraic expressions involving negative-integer indices",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-IND-P-02",
+          "focusArea": "IND",
+          "statement": "describes and performs operations with surds and fractional indices",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-EQU-C-01",
+          "focusArea": "EQU",
+          "statement": "solves linear equations of up to 3 steps, limited to one algebraic fraction",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "equation"
+          ]
+        },
+        {
+          "code": "MA5-EQU-P-01",
+          "focusArea": "EQU",
+          "statement": "solves linear inequalities, monic quadratic equations and cubic equations of the form ax³ = k",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-EQU-P-02",
+          "focusArea": "EQU",
+          "statement": "solves complex linear, quadratic, simple cubic and simultaneous equations, and rearranges literal equations",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-LIN-C-01",
+          "focusArea": "LIN",
+          "statement": "determines the midpoint, gradient and length of an interval, and graphs linear relationships",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "linear"
+          ]
+        },
+        {
+          "code": "MA5-LIN-C-02",
+          "focusArea": "LIN",
+          "statement": "graphs and interprets linear relationships using the gradient–intercept form",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "linear"
+          ]
+        },
+        {
+          "code": "MA5-LIN-P-01",
+          "focusArea": "LIN",
+          "statement": "solves problems using various forms of the equation of a straight line, including parallel and perpendicular lines",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-NLI-C-01",
+          "focusArea": "NLI",
+          "statement": "identifies and connects algebraic and graphical representations of quadratic and exponential relationships",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "exponential",
+            "non linear",
+            "non-linear",
+            "nonlinear",
+            "parabol",
+            "quadratic graph"
+          ]
+        },
+        {
+          "code": "MA5-NLI-C-02",
+          "focusArea": "NLI",
+          "statement": "identifies and compares features of parabolas and exponential curves in various contexts",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "exponential",
+            "non linear",
+            "non-linear",
+            "nonlinear",
+            "parabol",
+            "quadratic graph"
+          ]
+        },
+        {
+          "code": "MA5-NLI-P-01",
+          "focusArea": "NLI",
+          "statement": "interprets and compares non-linear relationships and their transformations, both algebraically and graphically",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-POL-P-01",
+          "focusArea": "POL",
+          "statement": "defines, operates with and graphs polynomials, and applies the factor and remainder theorems",
+          "pathway": "P",
+          "tags": [
+            "Adv",
+            "Ext"
+          ]
+        },
+        {
+          "code": "MA5-LOG-P-01",
+          "focusArea": "LOG",
+          "statement": "applies the laws of logarithms to solve problems",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-FNC-P-01",
+          "focusArea": "FNC",
+          "statement": "uses function notation to describe and graph functions of one variable and graphs inequalities in one and 2 variables",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-MAG-C-01",
+          "focusArea": "MAG",
+          "statement": "solves measurement problems using scientific notation, significant figures, accuracy and precision",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "magnitude",
+            "scientific"
+          ]
+        },
+        {
+          "code": "MA5-TRG-C-01",
+          "focusArea": "TRG",
+          "statement": "applies trigonometric ratios to solve problems involving right-angled triangles",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "pythag",
+            "trig"
+          ]
+        },
+        {
+          "code": "MA5-TRG-C-02",
+          "focusArea": "TRG",
+          "statement": "solves practical problems involving right-angled triangles, including bearings and angles of elevation and depression",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "pythag",
+            "trig"
+          ]
+        },
+        {
+          "code": "MA5-TRG-P-01",
+          "focusArea": "TRG",
+          "statement": "applies Pythagoras' theorem, trigonometric ratios, and the sine, cosine and area rules to solve problems, including in 3 dimensions",
+          "pathway": "P",
+          "tags": [
+            "Stn",
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-TRG-P-02",
+          "focusArea": "TRG",
+          "statement": "establishes and applies the properties of trigonometric functions and solves trigonometric equations",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-ARE-C-01",
+          "focusArea": "ARE",
+          "statement": "solves problems involving the surface area of right prisms and practical problems involving composite areas",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "area",
+            "surface"
+          ]
+        },
+        {
+          "code": "MA5-ARE-P-01",
+          "focusArea": "ARE",
+          "statement": "solves problems involving the surface area of right pyramids, right cones, spheres and related composite solids",
+          "pathway": "P",
+          "tags": [
+            "Stn",
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-VOL-C-01",
+          "focusArea": "VOL",
+          "statement": "solves problems involving the volume of composite solids consisting of right prisms and cylinders",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "capacity",
+            "volume"
+          ]
+        },
+        {
+          "code": "MA5-VOL-P-01",
+          "focusArea": "VOL",
+          "statement": "solves problems involving the volume of right pyramids, right cones, spheres and related composite solids",
+          "pathway": "P",
+          "tags": [
+            "Stn",
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-GEO-C-01",
+          "focusArea": "GEO",
+          "statement": "applies the properties of similar figures and scale drawings to solve problems",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "congru",
+            "geomet",
+            "quad",
+            "shape",
+            "similar",
+            "triang"
+          ]
+        },
+        {
+          "code": "MA5-GEO-P-01",
+          "focusArea": "GEO",
+          "statement": "identifies and applies the conditions for congruent and similar triangles",
+          "pathway": "P",
+          "tags": [
+            "Ext"
+          ]
+        },
+        {
+          "code": "MA5-GEO-P-02",
+          "focusArea": "GEO",
+          "statement": "constructs proofs involving congruent and similar triangles and the properties of plane shapes",
+          "pathway": "P",
+          "tags": [
+            "Ext"
+          ]
+        },
+        {
+          "code": "MA5-CIR-P-01",
+          "focusArea": "CIR",
+          "statement": "applies deductive reasoning to prove circle theorems and solve related problems",
+          "pathway": "P",
+          "tags": [
+            "Ext"
+          ]
+        },
+        {
+          "code": "MA5-NET-P-01",
+          "focusArea": "NET",
+          "statement": "solves problems involving networks, including planar graphs, Eulerian trails and circuits",
+          "pathway": "P",
+          "tags": [
+            "Stn"
+          ]
+        },
+        {
+          "code": "MA5-DAT-C-01",
+          "focusArea": "DAT",
+          "statement": "compares datasets using summary statistics and graphical representations",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MA5-DAT-C-02",
+          "focusArea": "DAT",
+          "statement": "displays and interprets bivariate data",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MA5-DAT-P-01",
+          "focusArea": "DAT",
+          "statement": "plans, conducts and reviews a statistical inquiry into a question of interest",
+          "pathway": "P",
+          "tags": [
+            "Stn",
+            "Adv"
+          ]
+        },
+        {
+          "code": "MA5-PRO-C-01",
+          "focusArea": "PRO",
+          "statement": "solves problems involving probabilities in multistage chance experiments and simulations",
+          "pathway": "C",
+          "tags": [],
+          "keywords": [
+            "chance",
+            "prob"
+          ]
+        },
+        {
+          "code": "MA5-PRO-P-01",
+          "focusArea": "PRO",
+          "statement": "solves problems involving Venn diagrams, 2-way tables and conditional probability",
+          "pathway": "P",
+          "tags": [
+            "Adv"
+          ]
+        }
+      ]
+    },
+    
+    {
+      "id": "STD",
+      "name": "Stage 6 Standard",
+      "outcomes": [
+        {
+          "code": "MST-11-01",
+          "focusArea": "STD-11",
+          "statement": "selects and applies algebraic techniques to solve problems involving equations and formulas",
+          "keywords": [
+            "algebra",
+            "equation",
+            "formula"
+          ]
+        },
+        {
+          "code": "MST-11-02",
+          "focusArea": "STD-11",
+          "statement": "models and interprets linear relationships to solve problems and make predictions in practical contexts",
+          "keywords": [
+            "linear"
+          ]
+        },
+        {
+          "code": "MST-11-03",
+          "focusArea": "STD-11",
+          "statement": "solves financial problems involving earning money and taxation",
+          "keywords": [
+            "earn",
+            "income",
+            "money",
+            "tax",
+            "wage"
+          ]
+        },
+        {
+          "code": "MST-11-04",
+          "focusArea": "STD-11",
+          "statement": "solves financial problems involving budgeting and purchasing",
+          "keywords": [
+            "budget",
+            "buy",
+            "purchas",
+            "spend"
+          ]
+        },
+        {
+          "code": "MST-11-05",
+          "focusArea": "STD-11",
+          "statement": "solves problems involving measurement in practical contexts",
+          "keywords": [
+            "area",
+            "length",
+            "measure",
+            "perimeter",
+            "surface",
+            "volume"
+          ]
+        },
+        {
+          "code": "MST-11-06",
+          "focusArea": "STD-11",
+          "statement": "solves problems involving time and location in practical contexts",
+          "keywords": [
+            "earth",
+            "latitude",
+            "location",
+            "longitude",
+            "time"
+          ]
+        },
+        {
+          "code": "MST-11-07",
+          "focusArea": "STD-11",
+          "statement": "applies network techniques to solve network problems",
+          "keywords": [
+            "network"
+          ]
+        },
+        {
+          "code": "MST-11-08",
+          "focusArea": "STD-11",
+          "statement": "displays and analyses datasets using summary statistics and graphical representations",
+          "keywords": [
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MST-12-S1-01",
+          "focusArea": "STD-S1",
+          "statement": "represents and interprets the relationships between quantities in algebraic and graphical forms",
+          "keywords": [
+            "algebra",
+            "graph",
+            "linear",
+            "relationship"
+          ]
+        },
+        {
+          "code": "MST-12-S1-02",
+          "focusArea": "STD-S1",
+          "statement": "solves problems involving simple interest and compound interest to make decisions about financial situations",
+          "keywords": [
+            "financ",
+            "interest",
+            "invest"
+          ]
+        },
+        {
+          "code": "MST-12-S1-03",
+          "focusArea": "STD-S1",
+          "statement": "solves problems involving interest and depreciation to make decisions about loans and credit cards",
+          "keywords": [
+            "credit",
+            "depreciat",
+            "loan"
+          ]
+        },
+        {
+          "code": "MST-12-S1-04",
+          "focusArea": "STD-S1",
+          "statement": "applies Pythagoras' theorem and trigonometry to solve problems involving right-angled triangles",
+          "keywords": [
+            "pythag",
+            "right",
+            "trig"
+          ]
+        },
+        {
+          "code": "MST-12-S1-05",
+          "focusArea": "STD-S1",
+          "statement": "interprets ratios and rates to solve problems in practical contexts",
+          "keywords": [
+            "rate",
+            "ratio"
+          ]
+        },
+        {
+          "code": "MST-12-S1-06",
+          "focusArea": "STD-S1",
+          "statement": "displays and interprets bivariate datasets to solve problems and make predictions",
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MST-12-S1-07",
+          "focusArea": "STD-S1",
+          "statement": "models and solves problems involving the probabilities of simple and compound events",
+          "keywords": [
+            "prob"
+          ]
+        },
+        {
+          "code": "MST-12-S2-01",
+          "focusArea": "STD-S2",
+          "statement": "represents relationships between quantities algebraically and graphically to solve problems and make predictions in practical contexts",
+          "keywords": [
+            "algebra",
+            "graph",
+            "linear",
+            "relationship"
+          ]
+        },
+        {
+          "code": "MST-12-S2-02",
+          "focusArea": "STD-S2",
+          "statement": "models financial situations and solves problems involving interest, depreciation and borrowing money",
+          "keywords": [
+            "depreciat",
+            "financ",
+            "interest",
+            "invest",
+            "loan"
+          ]
+        },
+        {
+          "code": "MST-12-S2-03",
+          "focusArea": "STD-S2",
+          "statement": "solves financial problems involving annuities",
+          "keywords": [
+            "annuit"
+          ]
+        },
+        {
+          "code": "MST-12-S2-04",
+          "focusArea": "STD-S2",
+          "statement": "applies trigonometry to solve problems involving right-angled and non-right-angled triangles",
+          "keywords": [
+            "trig"
+          ]
+        },
+        {
+          "code": "MST-12-S2-05",
+          "focusArea": "STD-S2",
+          "statement": "solves practical problems involving ratios and rates",
+          "keywords": [
+            "rate",
+            "ratio"
+          ]
+        },
+        {
+          "code": "MST-12-S2-06",
+          "focusArea": "STD-S2",
+          "statement": "applies network flow concepts to solve problems and model decision-making in practical contexts",
+          "keywords": [
+            "flow"
+          ]
+        },
+        {
+          "code": "MST-12-S2-07",
+          "focusArea": "STD-S2",
+          "statement": "applies critical path analysis to solve problems and model decision-making in practical contexts",
+          "keywords": [
+            "critical",
+            "network"
+          ]
+        },
+        {
+          "code": "MST-12-S2-08",
+          "focusArea": "STD-S2",
+          "statement": "analyses bivariate datasets using statistical processes",
+          "keywords": [
+            "bivariate"
+          ]
+        },
+        {
+          "code": "MST-12-S2-09",
+          "focusArea": "STD-S2",
+          "statement": "models and solves problems involving the probabilities of multistage events",
+          "keywords": [
+            "prob"
+          ]
+        },
+        {
+          "code": "MST-12-S2-10",
+          "focusArea": "STD-S2",
+          "statement": "analyses normally distributed datasets using statistical processes",
+          "keywords": [
+            "normal"
+          ]
+        }
+      ],
+      "aliases": [
+        "STD11",
+        "STD1",
+        "STD2"
+      ]
+    },
+    {
+      "id": "ADV",
+      "name": "Stage 6 Advanced",
+      "outcomes": [
+        {
+          "code": "MAV-11-01",
+          "focusArea": "ADV-11",
+          "statement": "applies algebraic techniques and the laws of indices and surds to manipulate expressions and solve problems",
+          "keywords": [
+            "algebra",
+            "index",
+            "indices",
+            "surd"
+          ]
+        },
+        {
+          "code": "MAV-11-02",
+          "focusArea": "ADV-11",
+          "statement": "uses functions and relations to model, analyse and solve problems",
+          "keywords": [
+            "function",
+            "graph",
+            "relation"
+          ]
+        },
+        {
+          "code": "MAV-11-03",
+          "focusArea": "ADV-11",
+          "statement": "analyses and solves algebraic and graphical problems involving transformations of functions and relations",
+          "keywords": [
+            "transform"
+          ]
+        },
+        {
+          "code": "MAV-11-04",
+          "focusArea": "ADV-11",
+          "statement": "applies trigonometry to solve problems involving geometric shapes",
+          "keywords": [
+            "trig"
+          ]
+        },
+        {
+          "code": "MAV-11-05",
+          "focusArea": "ADV-11",
+          "statement": "uses periodic functions to solve trigonometric equations and prove trigonometric identities",
+          "keywords": [
+            "trig"
+          ]
+        },
+        {
+          "code": "MAV-11-06",
+          "focusArea": "ADV-11",
+          "statement": "interprets the meaning of the derivative and determines the derivative of functions to solve problems",
+          "keywords": [
+            "calculus",
+            "deriv",
+            "differen"
+          ]
+        },
+        {
+          "code": "MAV-11-07",
+          "focusArea": "ADV-11",
+          "statement": "applies exponential and logarithmic laws to simplify expressions, solve equations and prove results",
+          "keywords": [
+            "expon",
+            "log"
+          ]
+        },
+        {
+          "code": "MAV-11-08",
+          "focusArea": "ADV-11",
+          "statement": "analyses graphs of exponential and logarithmic functions",
+          "keywords": [
+            "expon",
+            "log"
+          ]
+        },
+        {
+          "code": "MAV-11-09",
+          "focusArea": "ADV-11",
+          "statement": "solves problems involving probability in a variety of contexts",
+          "keywords": [
+            "prob"
+          ]
+        },
+        {
+          "code": "MAV-11-10",
+          "focusArea": "ADV-11",
+          "statement": "displays and analyses datasets using summary statistics and graphical representations",
+          "keywords": [
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MAV-12-01",
+          "focusArea": "ADV-12",
+          "statement": "uses algebraic and graphical techniques to analyse trigonometric functions",
+          "keywords": [
+            "trig"
+          ]
+        },
+        {
+          "code": "MAV-12-02",
+          "focusArea": "ADV-12",
+          "statement": "models, analyses and solves practical problems involving functions and their transformations",
+          "keywords": [
+            "function",
+            "transform"
+          ]
+        },
+        {
+          "code": "MAV-12-03",
+          "focusArea": "ADV-12",
+          "statement": "uses arithmetic and geometric sequences and series to model and solve problems",
+          "keywords": [
+            "sequence",
+            "series"
+          ]
+        },
+        {
+          "code": "MAV-12-04",
+          "focusArea": "ADV-12",
+          "statement": "selects and applies differentiation methods to solve problems",
+          "keywords": [
+            "deriv",
+            "differen"
+          ]
+        },
+        {
+          "code": "MAV-12-05",
+          "focusArea": "ADV-12",
+          "statement": "solves problems involving indefinite and definite integrals",
+          "keywords": [
+            "integra"
+          ]
+        },
+        {
+          "code": "MAV-12-06",
+          "focusArea": "ADV-12",
+          "statement": "applies calculus to graph functions and model and solve problems involving optimisation, rates of change and motion in a line",
+          "keywords": [
+            "calculus",
+            "curve",
+            "graph",
+            "motion",
+            "optimi",
+            "rates"
+          ]
+        },
+        {
+          "code": "MAV-12-07",
+          "focusArea": "ADV-12",
+          "statement": "solves problems involving discrete probability distributions, continuous random variables and the normal distribution",
+          "keywords": [
+            "distribution",
+            "normal",
+            "prob",
+            "random",
+            "stat"
+          ]
+        },
+        {
+          "code": "MAV-12-08",
+          "focusArea": "ADV-12",
+          "statement": "models and solves problems to make informed decisions about financial situations",
+          "keywords": [
+            "annuit",
+            "financ",
+            "interest"
+          ]
+        }
+      ],
+      "aliases": [
+        "ADV11",
+        "ADV12"
+      ]
+    },
+    {
+      "id": "EX1",
+      "name": "Stage 6 Extension 1",
+      "outcomes": [
+        {
+          "code": "ME1-11-01",
+          "focusArea": "EX1-11",
+          "statement": "solves problems involving inequalities, functions and their inverses, graphical relationships between functions, and parametric equations",
+          "keywords": [
+            "function",
+            "inequal",
+            "inverse",
+            "parametric"
+          ]
+        },
+        {
+          "code": "ME1-11-02",
+          "focusArea": "EX1-11",
+          "statement": "applies the remainder and factor theorem and sums and products of zeroes to solve problems involving polynomials",
+          "keywords": [
+            "polynom"
+          ]
+        },
+        {
+          "code": "ME1-11-03",
+          "focusArea": "EX1-11",
+          "statement": "solves problems in three dimensions using trigonometry, and uses trigonometric identities to simplify expressions, prove results and solve problems involving compound angles",
+          "keywords": [
+            "3d",
+            "three",
+            "trig"
+          ]
+        },
+        {
+          "code": "ME1-11-04",
+          "focusArea": "EX1-11",
+          "statement": "uses permutations and combinations to solve problems involving counting, ordering and probability",
+          "keywords": [
+            "combin",
+            "count",
+            "permut"
+          ]
+        },
+        {
+          "code": "ME1-11-05",
+          "focusArea": "EX1-11",
+          "statement": "uses the binomial theorem to solve problems and prove identities",
+          "keywords": [
+            "binomial"
+          ]
+        },
+        {
+          "code": "ME1-12-01",
+          "focusArea": "EX1-12",
+          "statement": "uses mathematical induction to prove results involving sums and divisibility",
+          "keywords": [
+            "induction"
+          ]
+        },
+        {
+          "code": "ME1-12-02",
+          "focusArea": "EX1-12",
+          "statement": "operates with 2D and 3D vectors and uses 2D vectors to solve problems involving motion in two dimensions",
+          "keywords": [
+            "projectile",
+            "vector"
+          ]
+        },
+        {
+          "code": "ME1-12-03",
+          "focusArea": "EX1-12",
+          "statement": "solves problems involving inverse trigonometric functions",
+          "keywords": [
+            "inverse trig"
+          ]
+        },
+        {
+          "code": "ME1-12-04",
+          "focusArea": "EX1-12",
+          "statement": "selects and applies differentiation and integration techniques to solve problems",
+          "keywords": [
+            "calculus",
+            "differen",
+            "integra"
+          ]
+        },
+        {
+          "code": "ME1-12-05",
+          "focusArea": "EX1-12",
+          "statement": "applies calculus to solve problems involving polynomials, further rates of change, areas, volumes and differential equations",
+          "keywords": [
+            "calculus",
+            "differential",
+            "rates",
+            "volume"
+          ]
+        },
+        {
+          "code": "ME1-12-06",
+          "focusArea": "EX1-12",
+          "statement": "solves problems involving binomial distributions, sampling distribution of the mean and the central limit theorem",
+          "keywords": [
+            "binomial",
+            "central",
+            "distribution",
+            "sampling"
+          ]
+        }
+      ],
+      "aliases": [
+        "EX111",
+        "EX112"
+      ]
+    },
+    {
+      "id": "EX2",
+      "name": "Stage 6 Extension 2",
+      "outcomes": [
+        {
+          "code": "ME2-12-01",
+          "focusArea": "EX2-12",
+          "statement": "selects and applies the language, notation and methods of proof to prove results",
+          "keywords": [
+            "proof"
+          ]
+        },
+        {
+          "code": "ME2-12-02",
+          "focusArea": "EX2-12",
+          "statement": "uses vectors to model lines and curves, solve problems, and prove results involving geometry and coordinate geometry",
+          "keywords": [
+            "vector"
+          ]
+        },
+        {
+          "code": "ME2-12-03",
+          "focusArea": "EX2-12",
+          "statement": "uses algebraic and geometric representations of complex numbers to prove results and model and solve problems",
+          "keywords": [
+            "complex"
+          ]
+        },
+        {
+          "code": "ME2-12-04",
+          "focusArea": "EX2-12",
+          "statement": "selects and uses techniques of integration to solve problems",
+          "keywords": [
+            "integra"
+          ]
+        },
+        {
+          "code": "ME2-12-05",
+          "focusArea": "EX2-12",
+          "statement": "uses mechanics to model and solve practical problems",
+          "keywords": [
+            "mechanic",
+            "motion",
+            "resist"
+          ]
+        }
+      ]
+    },{
+      "id": "LS",
+      "name": "Life Skills 7–10",
+      "pathwayFor": [
+        "S4",
+        "S5"
+      ],
+      "pathway": "LS",
+      "outcomes": [
+        {
+          "code": "MALS-LAN-01",
+          "focusArea": "LS-LAN",
+          "statement": "recognises language that represents number",
+          "keywords": [
+            "calc",
+            "directed",
+            "integer",
+            "negative"
+          ]
+        },
+        {
+          "code": "MALS-LAN-02",
+          "focusArea": "LS-LAN",
+          "statement": "responds to and uses language that represents number",
+          "keywords": [
+            "calc",
+            "directed",
+            "integer",
+            "negative"
+          ]
+        },
+        {
+          "code": "MALS-COU-01",
+          "focusArea": "LS-COU",
+          "statement": "counts in everyday contexts"
+        },
+        {
+          "code": "MALS-REP-01",
+          "focusArea": "LS-REP",
+          "statement": "represents number in everyday contexts",
+          "keywords": [
+            "calc",
+            "directed",
+            "integer",
+            "magnitude",
+            "negative",
+            "scientific"
+          ]
+        },
+        {
+          "code": "MALS-COM-01",
+          "focusArea": "LS-COM",
+          "statement": "compares and orders numbers",
+          "keywords": [
+            "calc",
+            "directed",
+            "integer",
+            "magnitude",
+            "negative",
+            "scientific"
+          ]
+        },
+        {
+          "code": "MALS-FRC-01",
+          "focusArea": "LS-FRC",
+          "statement": "demonstrates knowledge of fractions in everyday contexts",
+          "keywords": [
+            "decimal",
+            "fdp",
+            "fin",
+            "fraction",
+            "percent"
+          ]
+        },
+        {
+          "code": "MALS-DEP-01",
+          "focusArea": "LS-DEP",
+          "statement": "demonstrates knowledge of decimals and percentages in everyday contexts",
+          "keywords": [
+            "decimal",
+            "fdp",
+            "fin",
+            "fraction",
+            "percent"
+          ]
+        },
+        {
+          "code": "MALS-ADS-01",
+          "focusArea": "LS-ADS",
+          "statement": "uses strategies for addition and subtraction",
+          "keywords": [
+            "calc",
+            "directed",
+            "equation",
+            "integer",
+            "negative"
+          ]
+        },
+        {
+          "code": "MALS-MDI-01",
+          "focusArea": "LS-MDI",
+          "statement": "uses strategies for multiplication and division",
+          "keywords": [
+            "calc",
+            "directed",
+            "equation",
+            "index",
+            "indices",
+            "integer",
+            "negative",
+            "power",
+            "surd"
+          ]
+        },
+        {
+          "code": "MALS-FIN-01",
+          "focusArea": "LS-FIN",
+          "statement": "demonstrates knowledge of money in everyday contexts",
+          "keywords": [
+            "decimal",
+            "fdp",
+            "fin",
+            "fraction",
+            "percent",
+            "rate",
+            "ratio",
+            "speed"
+          ]
+        },
+        {
+          "code": "MALS-FIN-02",
+          "focusArea": "LS-FIN",
+          "statement": "plans and manages personal finances",
+          "keywords": [
+            "fin",
+            "percent"
+          ]
+        },
+        {
+          "code": "MALS-PAT-01",
+          "focusArea": "LS-PAT",
+          "statement": "recognises and applies patterns in everyday contexts",
+          "keywords": [
+            "algebra",
+            "equation",
+            "exponential",
+            "express",
+            "function",
+            "index",
+            "indices",
+            "linear",
+            "log",
+            "non linear",
+            "non-linear",
+            "nonlinear",
+            "parabol",
+            "polynom",
+            "power",
+            "quadratic graph",
+            "surd"
+          ]
+        },
+        {
+          "code": "MALS-TIM-01",
+          "focusArea": "LS-TIM",
+          "statement": "demonstrates knowledge of time in everyday contexts",
+          "keywords": [
+            "rate",
+            "ratio",
+            "speed"
+          ]
+        },
+        {
+          "code": "MALS-TIM-02",
+          "focusArea": "LS-TIM",
+          "statement": "organises and measures time in everyday contexts",
+          "keywords": [
+            "rate",
+            "ratio",
+            "speed"
+          ]
+        },
+        {
+          "code": "MALS-LEN-01",
+          "focusArea": "LS-LEN",
+          "statement": "measures and uses length in everyday contexts",
+          "keywords": [
+            "circumference",
+            "length",
+            "perimeter",
+            "pythag"
+          ]
+        },
+        {
+          "code": "MALS-VOL-01",
+          "focusArea": "LS-VOL",
+          "statement": "measures and uses volume, capacity and mass in everyday contexts",
+          "keywords": [
+            "capacity",
+            "volume"
+          ]
+        },
+        {
+          "code": "MALS-ARE-01",
+          "focusArea": "LS-ARE",
+          "statement": "measures and uses area in everyday contexts",
+          "keywords": [
+            "area",
+            "surface"
+          ]
+        },
+        {
+          "code": "MALS-GEO-01",
+          "focusArea": "LS-GEO",
+          "statement": "explores 2-dimensional shapes and 3-dimensional objects",
+          "keywords": [
+            "angle",
+            "circle geom",
+            "circle theorem",
+            "congru",
+            "geomet",
+            "pythag",
+            "quad",
+            "shape",
+            "similar",
+            "triang",
+            "trig"
+          ]
+        },
+        {
+          "code": "MALS-POS-01",
+          "focusArea": "LS-POS",
+          "statement": "demonstrates knowledge of position and direction in everyday contexts",
+          "keywords": [
+            "angle",
+            "linear",
+            "network",
+            "pythag",
+            "trig"
+          ]
+        },
+        {
+          "code": "MALS-DAT-01",
+          "focusArea": "LS-DAT",
+          "statement": "recognises and represents data in everyday contexts",
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MALS-DAT-02",
+          "focusArea": "LS-DAT",
+          "statement": "interprets information from data displays",
+          "keywords": [
+            "bivariate",
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MALS-PRO-01",
+          "focusArea": "LS-PRO",
+          "statement": "applies chance and probability to everyday events",
+          "keywords": [
+            "chance",
+            "prob"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LS6",
+      "name": "Life Skills 11–12",
+      "outcomes": [
+        {
+          "code": "MA-LS-01",
+          "statement": "uses number in a range of contexts",
+          "keywords": [
+            "integer",
+            "number",
+            "pattern"
+          ]
+        },
+        {
+          "code": "MA-LS-02",
+          "statement": "applies operations with integers",
+          "keywords": [
+            "integer",
+            "number",
+            "pattern"
+          ]
+        },
+        {
+          "code": "MA-LS-03",
+          "statement": "solves problems using number and patterns",
+          "keywords": [
+            "integer",
+            "number",
+            "pattern"
+          ]
+        },
+        {
+          "code": "MA-LS-04",
+          "statement": "identifies and uses fractions, decimals and percentages in a range of contexts",
+          "keywords": [
+            "decimal",
+            "fraction",
+            "percent"
+          ]
+        },
+        {
+          "code": "MA-LS-05",
+          "statement": "recognises and demonstrates the use of money in everyday contexts",
+          "keywords": [
+            "budget",
+            "financ",
+            "money"
+          ]
+        },
+        {
+          "code": "MA-LS-06",
+          "statement": "plans and demonstrates financial decision-making",
+          "keywords": [
+            "budget",
+            "financ",
+            "money"
+          ]
+        },
+        {
+          "code": "MA-LS-07",
+          "statement": "uses and interprets time in everyday contexts",
+          "keywords": [
+            "time"
+          ]
+        },
+        {
+          "code": "MA-LS-08",
+          "statement": "uses measurement in a range of contexts",
+          "keywords": [
+            "area",
+            "length",
+            "measure",
+            "volume"
+          ]
+        },
+        {
+          "code": "MA-LS-09",
+          "statement": "applies measurement to solve problems in a range of contexts",
+          "keywords": [
+            "area",
+            "length",
+            "measure",
+            "volume"
+          ]
+        },
+        {
+          "code": "MA-LS-10",
+          "statement": "uses 2-dimensional and 3-dimensional shapes in a range of contexts",
+          "keywords": [
+            "2d",
+            "3d",
+            "geometr",
+            "shape"
+          ]
+        },
+        {
+          "code": "MA-LS-11",
+          "statement": "uses position and mapping in a range of contexts",
+          "keywords": [
+            "map",
+            "network",
+            "position"
+          ]
+        },
+        {
+          "code": "MA-LS-12",
+          "statement": "solves everyday problems related to plans, maps and networks",
+          "keywords": [
+            "map",
+            "network",
+            "position"
+          ]
+        },
+        {
+          "code": "MA-LS-13",
+          "statement": "represents data from a range of contexts",
+          "keywords": [
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MA-LS-14",
+          "statement": "interprets a range of data representations in everyday contexts",
+          "keywords": [
+            "data",
+            "stat"
+          ]
+        },
+        {
+          "code": "MA-LS-15",
+          "statement": "uses the language and concepts of probability",
+          "keywords": [
+            "chance",
+            "prob"
+          ]
+        },
+        {
+          "code": "MA-LS-16",
+          "statement": "applies mathematical knowledge and strategies to investigate and solve problems related to an area of interest",
+          "keywords": [
+            "interest",
+            "investigat",
+            "project"
+          ]
+        }
+      ]
+    }
+  ]
+}
