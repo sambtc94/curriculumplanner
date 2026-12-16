@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "term-dates.schema.json",
+  "title": "Curriculum Planner term dates",
+  "description": "Published school term dates the planner can fill in on the Setup tab. Kept in term-dates.json beside index.html; optional, the planner works without it. Each calendar (for example a regional division) lists, per calendar year, the four terms with the first and last day for students. The planner counts teaching weeks from those dates, Monday to Friday.",
+  "type": "object",
+  "required": ["name", "calendars"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "$ref": "#/$defs/text",
+      "description": "Who publishes the dates, shown with the fill buttons, e.g. NSW Department of Education."
+    },
+    "note": {
+      "type": "string",
+      "description": "Short advice shown under the terms, e.g. a reminder to check against the school calendar."
+    },
+    "calendars": {
+      "description": "One entry per set of dates, in the order the fill buttons appear. A jurisdiction with a single calendar lists one.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "years"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "description": "Short identifier, e.g. E." },
+          "name": { "$ref": "#/$defs/text", "description": "Button label, e.g. Eastern division." },
+          "years": {
+            "description": "Calendar year to its four terms.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "pattern": "^[0-9]{4}$" },
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/term" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "YYYY-MM-DD" },
+    "term": {
+      "type": "object",
+      "required": ["start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "start": { "$ref": "#/$defs/date", "description": "First day of term for students." },
+        "end": { "$ref": "#/$defs/date", "description": "Last day of term for students." }
+      }
+    }
+  }
+}

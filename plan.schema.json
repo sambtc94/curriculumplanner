@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plan.schema.json",
+  "title": "Curriculum Planner plan",
+  "description": "A faculty scope and sequence plan: what the planner autosaves, what Download plan writes, what Load plan reads, and the shape of default.json (the plan used when nothing has been saved yet). Year groups are referred to by their index in years (0 = first). Weeks are numbered from 0 across the whole year, term after term, so week 10 is the first week of Term 2 when Term 1 has 10 weeks. Ids may be omitted; the planner creates them. Anything left out is filled with defaults when the plan is loaded. Outcome codes and course ids come from the planner's outcomes.json; pathway ids are the ids listed in pathways.",
+  "type": "object",
+  "required": ["v", "years", "topics"],
+  "properties": {
+    "$schema": { "type": "string", "description": "Optional link to this schema file." },
+    "v": { "const": 3, "description": "Plan format version." },
+    "school": { "type": "string", "description": "School name shown in Word headers, e.g. Callaghan College Wallsend Campus." },
+    "faculty": { "type": "string", "description": "Faculty name used in titles, e.g. MATHEMATICS." },
+    "yt": { "type": "string", "description": "School year shown on documents, e.g. 2026/27." },
+    "terms": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "description": "The four school terms in order.",
+      "items": {
+        "type": "object", "required": ["weeks"],
+        "properties": {
+          "weeks": { "type": "integer", "minimum": 1, "maximum": 15, "description": "Teaching weeks in the term." },
+          "start": { "type": "string", "description": "First day for students, YYYY-MM-DD, or empty." },
+          "end": { "type": "string", "description": "Last day for students, YYYY-MM-DD, or empty." }
+        }
+      }
+    },
+    "years": {
+      "type": "array", "minItems": 1,
+      "description": "Year groups or classes, in display order. Topics and events refer to them by index.",
+      "items": {
+        "type": "object", "required": ["label", "course"],
+        "properties": {
+          "label": { "type": "string", "description": "e.g. Year 7, Year 9 Path A, Year 11 Advanced." },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "Hex colour for this year group." },
+          "course": { "$ref": "#/$defs/courseId" },
+          "pws": { "type": "array", "items": { "$ref": "#/$defs/pathwayId" }, "description": "Pathway ids this year group uses (core is always included). Omit to use all pathways." },
+          "hidden": { "type": "boolean", "description": "Hidden in the planner filter." }
+        }
+      }
+    },
+    "pathways": {
+      "type": "array",
+      "description": "Ability-level pathways, in order. The id core must exist.",
+      "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } }
+    },
+    "topics": {
+      "type": "array",
+      "description": "Units of work.",
+      "items": {
+        "type": "object", "required": ["y", "name", "start", "len"],
+        "properties": {
+          "id": { "type": "string", "description": "Unique id (optional; created if missing)." },
+          "y": { "type": "integer", "minimum": 0, "description": "Index into years." },
+          "name": { "type": "string", "description": "Unit title, e.g. Computation with Integers." },
+          "start": { "type": "integer", "minimum": 0, "description": "Week index the unit starts in." },
+          "len": { "type": "integer", "minimum": 1, "description": "Length in weeks; may run across a holiday into the next term." },
+          "focus": { "type": "string", "description": "Subtopic focus paragraph shown on the scope." },
+          "out": {
+            "type": "object",
+            "description": "Outcomes ticked for each pathway: keys are pathway ids, values are lists of outcome codes in teaching order. Pathways with nothing ticked may be left out.",
+            "propertyNames": { "$ref": "#/$defs/pathwayId" },
+            "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/outcomeCode" } }
+          },
+          "prog": {
+            "type": "array",
+            "description": "Teaching program: one block per success criterion, grouped by pathway, in teaching order.",
+            "items": {
+              "type": "object", "required": ["pw"],
+              "properties": {
+                "id": { "type": "string" },
+                "pw": { "$ref": "#/$defs/pathwayId", "description": "Pathway id the block belongs to." },
+                "sc": { "type": "string", "description": "Success criterion (block heading), e.g. Graph and examine quadratic relationships." },
+                "code": { "anyOf": [ { "$ref": "#/$defs/outcomeCode" }, { "const": "" } ], "description": "Outcome the criterion addresses." },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "c": { "type": "string", "description": "Teaching content." },
+                      "ex": { "type": "string", "description": "Teaching examples (plain text; write powers as x^2)." },
+                      "res": { "type": "string", "description": "Resources, extension activities or adjustments." },
+                      "im": {
+                        "type": "object", "additionalProperties": false,
+                        "description": "Pictures shown under each cell: image ids that are keys of the top-level images object.",
+                        "properties": {
+                          "c": { "type": "array", "items": { "type": "string" } },
+                          "ex": { "type": "array", "items": { "type": "string" } },
+                          "res": { "type": "array", "items": { "type": "string" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "ov": {
+            "type": "object",
+            "description": "Unit overview.",
+            "properties": {
+              "desc": { "type": "object", "propertyNames": { "$ref": "#/$defs/pathwayId" }, "additionalProperties": { "type": "string" }, "description": "Pathway description for each pathway id." },
+              "bg": { "type": "string", "description": "Background knowledge, one item per line." },
+              "t1": { "type": "string", "description": "Tier 1 key terms (everyday words), comma separated." },
+              "t2": { "type": "string", "description": "Tier 2 key terms (general academic words), comma separated." },
+              "t3": { "type": "string", "description": "Tier 3 key terms (subject-specific terms), comma separated." }
+            }
+          }
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "description": "Assessments and events.",
+      "items": {
+        "type": "object", "required": ["name", "start"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "enum": ["assess", "event", "other"], "description": "assess = assessment task; event = school event; other = holiday, carnival and the like." },
+          "y": { "type": "integer", "minimum": -1, "description": "Index into years, or -1 for the whole school." },
+          "start": { "type": "integer", "minimum": 0, "description": "Week index." },
+          "len": { "type": "integer", "minimum": 1, "default": 1 }
+        }
+      }
+    },
+    "eval": {
+      "type": "object",
+      "description": "Unit evaluation Microsoft Form linked at the end of each program.",
+      "properties": {
+        "url": { "type": "string", "description": "Form link without answers." },
+        "text": { "type": "string", "description": "Link text." },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["q", "src"],
+            "properties": {
+              "q": { "type": "string", "description": "Forms question id, e.g. r0446…" },
+              "src": { "enum": ["year", "topic", "course", "term", "yt", "school", "custom"], "description": "What fills the answer: year group, topic name, course, term, year shown on sheets, school, or fixed text (val)." },
+              "choice": { "type": "boolean", "description": "Choice question: the answer is sent in quotes." },
+              "val": { "type": "string", "description": "Text when src is custom." }
+            }
+          }
+        }
+      }
+    },
+    "lib": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Reworded outcome statements kept by older plans: code to statement." },
+    "custom": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Extra outcomes kept by older plans: code to statement." },
+    "images": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^data:image/" }, "description": "Pictures used in teaching programs: image id to a data: URL (JPEG or PNG). Only present in downloaded plans." }
+  },
+  "$defs": {
+    "outcomeCode": { "type": "string", "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$", "description": "A syllabus outcome code from outcomes.json, e.g. MA4-ALG-C-01." },
+    "courseId": { "type": "string", "description": "A course id from outcomes.json, e.g. S4." },
+    "pathwayId": { "type": "string", "description": "An id from pathways, e.g. core." }
+  }
+}
