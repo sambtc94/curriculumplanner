@@ -24,6 +24,18 @@
   <div class="top">
    <img id="logo" alt="School logo" src="logo.png">
    <div style="flex:1 1 320px"><h1>Curriculum Planner</h1></div>
+   <div class="row plan-file-actions" aria-label="Plan file">
+    <button id="openplan" title="Open plan (Ctrl+O)">Open</button>
+    <button id="saveplan" title="Save plan (Ctrl+S)">Save</button>
+    <button id="saveasplan" title="Save a copy (Ctrl+Shift+S)">Save As</button>
+    <button id="download-schema" title="Download plan.schema.json">Plan schema</button>
+    <span id="planfilename" class="plan-file-name" title="Current plan file"></span>
+   </div>
+   <input type="file" id="openplan-file" accept=".json,application/json" hidden>
+  </div>
+  <div id="plan-unsaved-banner" class="plan-unsaved-banner" hidden>
+    <span id="plan-unsaved-text">Unsaved changes</span>
+    <button id="plan-banner-save" type="button">Save now</button>
   </div>
   <nav role="tablist" id="tabs">
    <button role="tab" data-t="set">Setup</button>
@@ -121,13 +133,6 @@
   <h2>Outcomes for every topic</h2>
   <p class="note">New topics get outcomes suggested from their names. This re-runs the suggestion for every topic; it only adds, never removes.</p>
   <div class="row"><button class="go" id="auto">Suggest outcomes for all topics</button><span class="note" id="automsg"></span></div>
- </div>
- <div class="card">
-  <h2>Save and share the plan</h2>
-  <p class="note">Your plan stays in this browser. Download a backup to move it to another computer or give it to a colleague.</p>
-  <div class="row"><button id="savejson">Download plan (.json)</button><button id="saveschema">Download plan schema</button><button id="copyjson">Copy plan</button><button id="pastejson">Load pasted plan</button><label style="margin:0"><span style="display:inline-block;border:1px solid var(--line);border-radius:8px;padding:9px 14px;font-weight:600;font-size:16px;color:var(--ink);background:var(--card);cursor:pointer">Load plan…</span><input type="file" id="loadjson" accept=".json" style="display:none"></label><button id="reset">Start again from the default plan</button></div>
-  <textarea id="bkp" hidden style="margin-top:10px;min-height:90px;font-size:13px" aria-label="Plan backup text"></textarea>
-  <p class="note" style="margin:8px 0 0"><b>Download plan</b> saves this plan. <b>Download plan schema</b> saves plan.schema.json, the structure of a plan file, which an AI can follow to write or fill in a plan (outcome codes and course ids come from outcomes.json). Load plan or Load pasted plan reads plans an AI writes, filling in anything left out. If downloads aren't available here, use Copy plan.</p>
  </div>
 </section>
 
@@ -262,6 +267,7 @@ const ALL=[...SHARED,...CLIST.flatMap(c=>c.list)];const BY=Object.fromEntries(AL
 /* ---------- state ---------- */
 const KEY='ssg.v1';
 const KINDS={assess:{name:'Assessment',c:'#c60c30'},event:{name:'Event',c:'#0089c4'},other:{name:'Other (holiday, carnival…)',c:'#ffa100'}};
+let planFileHandle=null,planFileName='Curriculum Planner plan.json',planDirty=false;
 let uid=Date.now();const nid=()=>(uid++).toString(36);
 const PALETTE=['#9FC7FF','#FFD27A','#C9A7FF','#7FE0D3','#FFB3C7','#C8E68A','#FFC09F'];
 const PGF=['c','ex','res'];
@@ -313,9 +319,27 @@ function compact(S){const skip=['fresh','sampleNote','s4p','paths','$schema','im
  o.events=S.events.map(e=>{const c={id:e.id,name:e.name,kind:e.kind,y:e.y,start:e.start};if(e.len!==1)c.len=e.len;return c});
  for(const k of ['lib','custom'])if(!Object.keys(S[k]||{}).length)delete o[k];
  return o}
-let saveT=0;const writeNow=()=>{saveT=0;try{localStorage.setItem(KEY,JSON.stringify(compact(S)))}catch(e){console.error(e)}};
-const save=()=>{if(!saveT)saveT=setTimeout(writeNow,300)};
-addEventListener('pagehide',()=>{if(saveT){clearTimeout(saveT);writeNow()}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveT){clearTimeout(saveT);writeNow()}});
+let saveT=0,autoSaveT=0,autoSaveBusy=false;
+const writeNow=()=>{saveT=0;try{localStorage.setItem(KEY,JSON.stringify(compact(S)))}catch(e){console.error(e)}};
+const save=()=>{
+ planDirty=true;
+ updatePlanFileName();
+ if(!saveT)saveT=setTimeout(writeNow,300);
+ if(planFileHandle){
+  clearTimeout(autoSaveT);
+  autoSaveT=setTimeout(()=>{if(planDirty&&!autoSaveBusy)writePlanHandle(planFileHandle,true)},1500);
+ }
+};
+addEventListener('pagehide',()=>{
+ if(saveT){clearTimeout(saveT);writeNow()}
+ if(planFileHandle&&planDirty&&!autoSaveBusy)writePlanHandle(planFileHandle,true);
+});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  if(saveT){clearTimeout(saveT);writeNow()}
+  if(planFileHandle&&planDirty&&!autoSaveBusy)writePlanHandle(planFileHandle,true);
+ }
+});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const status=t=>{const s=$('status');s.textContent=t;s.classList.add('show');clearTimeout(status.t);status.t=setTimeout(()=>s.classList.remove('show'),2600)};
@@ -713,8 +737,6 @@ $('v-set').addEventListener('click',e=>{const d=e.target.dataset;
  else if(d.yd!==undefined){const i=+d.yd;if(!e.target.dataset.arm){e.target.dataset.arm=1;e.target.textContent='Tap again: removes its topics';return}
   snap();S.topics=S.topics.filter(t=>t.y!==i).map(t=>({...t,y:t.y>i?t.y-1:t.y}));S.events=S.events.filter(v=>v.y!==i).map(v=>({...v,y:v.y>i?v.y-1:v.y}));S.years.splice(i,1);save();renderSet()}});
 $('auto').onclick=()=>{snap();let n=0;const miss=[];for(const t of S.topics){const k=suggest(t);n+=k;if(!suggestCodes(t))miss.push(t.name)}save();$('automsg').textContent=`Added ${n} outcomes.`+(miss.length?` Nothing matched: ${[...new Set(miss)].join(', ')}.`:'')};
-$('reset').onclick=e=>{const b=e.target;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again: replaces your plan';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start again from the default plan'},4000);return}
- snap();S=freshPlan();save();delete b.dataset.arm;b.textContent='Start again from the default plan';status('Default plan loaded. Undo to go back.')};
 
 /* ---------- library (read-only view of outcomes.json) ---------- */
 const libOpts=()=>[...GROUP_ORDER.map(g=>[g,famName(g)]),...(ALL.some(o=>o.imp)?[['IMP','Imported from older plans']]:[])];
@@ -733,6 +755,100 @@ async function saveFile(filename,data){if(!DL){status('Preparing download…');a
   const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);status('Saved '+filename);return true}
  if(!DL){DLp=null;status('This view can\u2019t save files. Open the planner on its claude.ai page, or use the standalone HTML file.');return false}
  try{await DL.save({filename,data});status('Saved '+filename);return true}catch(e){status(e&&e.code==='declined'?'Download cancelled':'Could not save the file');return false}}
+function updatePlanFileName(){
+ const el=$('planfilename');
+ if(el)el.textContent=planFileName+(planDirty?' *':'');
+ const banner=$('plan-unsaved-banner');
+ const text=$('plan-unsaved-text');
+ if(banner){
+  banner.hidden=!planDirty;
+  if(text)text.textContent=planFileHandle
+   ?`Unsaved changes in ${planFileName}`
+   :'Unsaved changes — saved locally in this browser';
+ }
+}
+async function writePlanHandle(handle,automatic=false){
+ autoSaveBusy=true;
+ try{
+  if(handle.queryPermission){
+   let permission=await handle.queryPermission({mode:'readwrite'});
+   if(permission!=='granted'&&handle.requestPermission){
+    permission=await handle.requestPermission({mode:'readwrite'});
+   }
+   if(permission!=='granted'){
+    autoSaveBusy=false;
+    status('Permission to write to this file was not granted');
+    return false;
+   }
+  }
+  if(saveT){clearTimeout(saveT);writeNow()}
+  const writable=await handle.createWritable();
+  await writable.write(planJSON());
+  await writable.close();
+  planFileName=handle.name||planFileName;
+  planDirty=false;
+  updatePlanFileName();
+  if(!automatic)status('Saved '+planFileName);
+  autoSaveBusy=false;
+  return true;
+ }catch(e){
+  autoSaveBusy=false;
+  if(e?.name!=='AbortError')console.error(e);
+  if(!automatic)status(e?.name==='AbortError'?'Save cancelled':'Could not save the plan file');
+  return false;
+ }
+}
+async function savePlan(){
+ if(planFileHandle)return writePlanHandle(planFileHandle);
+ return saveAsPlan();
+}
+async function saveAsPlan(){
+ if(window.showSaveFilePicker){
+  try{
+   const handle=await window.showSaveFilePicker({
+    suggestedName:planFileName,
+    types:[{description:'Curriculum Planner plan',accept:{'application/json':['.json']}}]
+   });
+   if(await writePlanHandle(handle)){planFileHandle=handle;planFileName=handle.name||planFileName;updatePlanFileName()}
+   return true;
+  }catch(e){
+   if(e?.name==='AbortError')return false;
+   console.error(e);status('Could not open the Save As picker');return false;
+  }
+ }
+ const name=planFileName.replace(/[\\/:*?"<>|]/g,' ').trim()||'Curriculum Planner plan.json';
+ if(await saveFile(name,planJSON())){planFileName=name;planDirty=false;updatePlanFileName();return true}
+ return false;
+}
+async function openPlan(){
+ if(window.showOpenFilePicker){
+  try{
+   const [handle]=await window.showOpenFilePicker({
+    multiple:false,
+    types:[{description:'Curriculum Planner plan',accept:{'application/json':['.json']}}]
+   });
+   const file=await handle.getFile();
+   loadOpenedPlan(await file.text(),handle,file.name);
+   return;
+  }catch(e){
+   if(e?.name==='AbortError')return;
+   console.error(e);status('Could not open the plan picker');
+  }
+ }
+ $('openplan-file').click();
+}
+function loadOpenedPlan(text,handle,name){
+ try{
+  loadPlan(JSON.parse(text));
+  planFileHandle=handle||null;
+  planFileName=name||planFileName;
+  planDirty=false;
+  updatePlanFileName();
+  renderSet();
+ }catch(e){
+  console.error(e);status('That file is not a plan the planner can read');
+ }
+}
 /* plan.schema.json as loaded, for the Download schema button */
 function planSchemaFile(){if(!PLAN_SCHEMA){const e=new Error('plan.schema.json not found');e.userMessage=location.protocol==='file:'?'Choose plan.schema.json with outcomes.json when opening the planner as a file, or open it through a local web server.':'plan.schema.json was not found beside index.html.';throw e}return JSON.stringify(PLAN_SCHEMA,null,2)}
 /* tidy a plan that came from autosave, a file, a paste or an AI: fill gaps, drop what can't be used. imgOk decides which picture ids to keep (all of them at startup, before IndexedDB has been read) */
@@ -749,13 +865,22 @@ function normalise(d,imgOk=i=>IMG.has(i)){if(typeof d!=='object'||!d)throw 0;if(
  d.eval=cleanEval(d.eval||def.eval);d.lib=d.lib&&typeof d.lib==='object'?d.lib:{};d.custom=d.custom&&typeof d.custom==='object'?d.custom:{};for(const k of ['fresh','sampleNote','s4p','paths'])delete d[k];return d}
 function loadPlan(d){if(d&&d.images&&typeof d.images==='object'){for(const [k,v] of Object.entries(d.images))if(typeof v==='string'&&/^data:image\//.test(v))imgPut(k,v)}if(d)delete d.images;d=normalise(d);snap();S=d;for(const [c,v] of Object.entries(S.custom))addCustom(c,v);save();render();status(`Plan loaded: ${S.years.length} year group${S.years.length===1?'':'s'}, ${S.topics.length} topics`)}
 const planJSON=()=>{const u=[...usedImgs()].filter(i=>IMG.has(i));return JSON.stringify({$schema:'./plan.schema.json',...S,...(u.length?{images:Object.fromEntries(u.map(i=>[i,IMG.get(i)]))}:{})},null,1)};
-$('savejson').onclick=()=>saveFile('Curriculum Planner plan.json',planJSON());
-$('saveschema').onclick=()=>{try{saveFile('plan.schema.json',planSchemaFile())}catch(err){docErr(err)}};
-/* copy/paste backup: works in any view */
-$('copyjson').onclick=async()=>{const t=planJSON();try{await navigator.clipboard.writeText(t);status('Plan copied. Paste it into a document or email to keep it.')}catch(e){const a=$('bkp');a.hidden=false;a.value=t;a.select();status('Copy the selected text (Ctrl+C)')}};
-$('pastejson').onclick=()=>{const a=$('bkp');if(a.hidden){a.hidden=false;a.value='';a.placeholder='Paste a copied plan here, then press Load pasted plan again';a.focus();return}
- try{loadPlan(JSON.parse(a.value));a.hidden=true;renderSet()}catch(x){console.error(x);status('That text is not a plan the planner can read')}};
-$('loadjson').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadPlan(JSON.parse(await f.text()));renderSet()}catch(x){console.error(x);status('That file is not a plan the planner can read')}e.target.value=''};
+$('openplan').onclick=openPlan;
+$('saveplan').onclick=savePlan;
+$('saveasplan').onclick=saveAsPlan;
+$('download-schema').onclick=()=>{try{saveFile('plan.schema.json',planSchemaFile())}catch(err){docErr(err)}};
+$('plan-banner-save').onclick=savePlan;
+$('openplan-file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ loadOpenedPlan(await f.text(),null,f.name);
+ e.target.value='';
+};
+addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+ if(e.key.toLowerCase()==='o'){e.preventDefault();openPlan()}
+ else if(e.key.toLowerCase()==='s'){e.preventDefault();e.shiftKey?saveAsPlan():savePlan()}
+});
+addEventListener('beforeunload',e=>{if(!planDirty)return; e.preventDefault();e.returnValue=''});
 
 /* ---------- Word export (A3, matches the faculty mapping sheet) ---------- */
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -1041,6 +1166,7 @@ imgLoad();
 window.__ssg={IMG,progBlob,packBlob,evalURL,normalise,loadPlan,planJSON,unitTable,scopeTemplateBlob,scopeBody,scopeDoc,S:()=>S,exportParts,suggest,setTemplate,fillPh,openTemplate,save,compact,freshPlan,planSchemaFile};
 
 /* ---------- start ---------- */
+updatePlanFileName();
 const h0=location.hash.slice(1);show(VIEWS.includes(h0)?h0:'plan');
 termDatesReady.then(()=>{if(tab==='set')renderTermDates()});
 })().catch(error=>{console.error('Could not start the planner:',error);document.body.classList.add('library-loading');document.getElementById('library-load').hidden=false;document.getElementById('library-load-message').textContent=`Could not start the planner: ${error.message}`});
