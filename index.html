@@ -240,6 +240,8 @@
   <script src="plan-file-service.js"></script>
   <script src="planner-view.js"></script>
   <script src="word-template.js"></script>
+  <script src="topic-editor.js"></script>
+  <script src="word-exporter.js"></script>
   <script>
     (async () => {
       if (typeof OutcomeLibrary === 'undefined') throw new Error('outcome-library.js was not found beside index.html.');
@@ -248,6 +250,8 @@
       if (typeof PlanFileService === 'undefined') throw new Error('plan-file-service.js was not found beside index.html.');
       if (typeof PlannerView === 'undefined') throw new Error('planner-view.js was not found beside index.html.');
       if (typeof WordTemplate === 'undefined') throw new Error('word-template.js was not found beside index.html.');
+      if (typeof TopicEditor === 'undefined') throw new Error('topic-editor.js was not found beside index.html.');
+      if (typeof WordExporter === 'undefined') throw new Error('word-exporter.js was not found beside index.html.');
       const loadMessage = document.getElementById('library-load-message');
       const libraryPicker = document.getElementById('library-picker');
       /* logo.png and template.docx beside index.html. Both are fetched when served over http; when the page is opened as a file they can be chosen with outcomes.json */
@@ -320,7 +324,7 @@
       const planStore = new PlanStore(KEY, PGF, () => localStorage);
       const IMG = new Map(); let IDB = null;
       const DEFPW = () => [{ id: 'core', name: 'Core' }, { id: 'LS', name: 'Life Skills' }, { id: 'aspire', name: 'ASPIRE' }, { id: 'A', name: 'Path A' }, { id: 'B', name: 'Path B' }];
-      const blankOut = () => Object.fromEntries((S?.pathways || DEFPW()).map(p => [p.id, []]));
+      const blankOut = () => Object.fromEntries((planStore.plan?.pathways || DEFPW()).map(p => [p.id, []]));
       const EVSRC = { year: 'Year group', topic: 'Topic name', course: 'Course', term: 'Term (e.g. Term 1)', yt: 'Year shown on sheets', school: 'School', custom: 'Fixed text' };
       const cleanEval = e => ({ url: String(e?.url || ''), text: String(e?.text || 'Program evaluation'), fields: (Array.isArray(e?.fields) ? e.fields : []).filter(f => f && f.q).map(f => ({ q: String(f.q), src: EVSRC[f.src] ? f.src : 'custom', choice: !!f.choice, val: String(f.val || '') })) });
       /* the starting plan: default.json when available, otherwise one empty year group */
@@ -346,17 +350,17 @@
       }
       /* a new plan from default.json, with outcomes suggested from the topic names */
       function freshPlan() { const d = normalise(baseDefault()); for (const t of d.topics) if (!Object.values(t.out).some(a => a.length)) suggest(t, d); return d }
-      let S = null;
+      const replacePlan = plan => planStore.replace(plan);
       {
         let raw = null; try { raw = planStore.read() } catch (e) { }
-        if (raw) { try { S = normalise(raw, () => true) } catch (e) { console.error('Autosaved plan could not be read:', e) } }
-        if (!S) { await defaultReady; S = freshPlan() }
+        if (raw) { try { replacePlan(normalise(raw, () => true)) } catch (e) { console.error('Autosaved plan could not be read:', e) } }
+        if (!planStore.plan) { await defaultReady; replacePlan(freshPlan()) }
       }
       /* evaluation link for a topic: base form link + one prefill parameter per field (choice answers go in quotes, as Forms expects) */
       function evalURL(t) {
-        const e = S.eval; if (!e?.url) return ''; let u; try { u = new URL(e.url) } catch (x) { return '' }
+        const e = planStore.plan.eval; if (!e?.url) return ''; let u; try { u = new URL(e.url) } catch (x) { return '' }
         const o = offs ? offs() : null, term = (() => { if (!o) return ''; let k = 0; for (let i = 0; i < 4; i++)if (t.start >= o[i]) k = i; return 'Term ' + (k + 1) })();
-        const V = { year: S.years[t.y]?.label || '', topic: t.name, course: COURSES[S.years[t.y]?.course]?.name || '', term, yt: S.yt, school: S.school };
+        const V = { year: planStore.plan.years[t.y]?.label || '', topic: t.name, course: COURSES[planStore.plan.years[t.y]?.course]?.name || '', term, yt: planStore.plan.yt, school: planStore.plan.school };
         for (const f of e.fields) { const v = f.src === 'custom' ? f.val : V[f.src]; if (v == null || v === '') continue; u.searchParams.set(f.q, f.choice ? `"${v}"` : v) }
         return u.toString().replace(/\+/g, '%20')
       }
@@ -365,7 +369,7 @@
         let u; try { u = new URL(str.trim()) } catch (x) { return null } const fields = [];
         for (const [k, v] of [...u.searchParams]) {
           if (!/^r[0-9a-f]{8,}$/i.test(k)) continue; u.searchParams.delete(k); const choice = /^".*"$/.test(v), val = choice ? v.slice(1, -1) : v;
-          const src = S.years.some(y => y.label.toLowerCase() === val.toLowerCase()) ? 'year' : S.topics.some(t => t.name.toLowerCase() === val.toLowerCase()) ? 'topic' : /^term\s*\d$/i.test(val) ? 'term' : Object.values(COURSES).some(c => c.name.toLowerCase() === val.toLowerCase()) ? 'course' : val === S.yt ? 'yt' : val === S.school ? 'school' : (fields.some(f => f.src === 'topic') ? 'custom' : 'topic');
+          const src = planStore.plan.years.some(y => y.label.toLowerCase() === val.toLowerCase()) ? 'year' : planStore.plan.topics.some(t => t.name.toLowerCase() === val.toLowerCase()) ? 'topic' : /^term\s*\d$/i.test(val) ? 'term' : Object.values(COURSES).some(c => c.name.toLowerCase() === val.toLowerCase()) ? 'course' : val === planStore.plan.yt ? 'yt' : val === planStore.plan.school ? 'school' : (fields.some(f => f.src === 'topic') ? 'custom' : 'topic');
           fields.push({ q: k, src, choice, val: src === 'custom' ? val : '' })
         }
         return { url: u.toString(), fields }
@@ -373,24 +377,13 @@
       /* autosave (localStorage): the plan is written in a compact form, leaving out anything normalise() restores on load:
          untouched pathways, blank overview fields, empty programs, single-week event lengths. Writes are coalesced and flushed when the page is hidden. */
       const compact = plan => planStore.compact(plan);
-      let saveT = 0, autoSaveT = 0;
-      const writeNow = () => { saveT = 0; try { planStore.write(S) } catch (e) { console.error(e) } };
-      const save = () => {
-        planFiles.markDirty();
-        if (!saveT) saveT = setTimeout(writeNow, 300);
-        if (planFiles.handle) {
-          clearTimeout(autoSaveT);
-          autoSaveT = setTimeout(() => { if (planFiles.dirty && !planFiles.busy) planFiles.write(planFiles.handle, true) }, 1500);
-        }
-      };
+      const save = () => planStore.save();
       addEventListener('pagehide', () => {
-        if (saveT) { clearTimeout(saveT); writeNow() }
-        if (planFiles.handle && planFiles.dirty && !planFiles.busy) planFiles.write(planFiles.handle, true);
+        planStore.flush(); planStore.flushFile();
       });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-          if (saveT) { clearTimeout(saveT); writeNow() }
-          if (planFiles.handle && planFiles.dirty && !planFiles.busy) planFiles.write(planFiles.handle, true);
+          planStore.flush(); planStore.flushFile();
         }
       });
       const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -398,41 +391,42 @@
       const status = t => { const s = $('status'); s.textContent = t; s.classList.add('show'); clearTimeout(status.t); status.t = setTimeout(() => s.classList.remove('show'), 2600) };
       const planFiles = new PlanFileService({
         getPlanJSON: () => planJSON(), loadPlan: d => loadPlan(d),
-        flushAutosave: () => { if (saveT) { clearTimeout(saveT); writeNow() } },
+        flushAutosave: () => planStore.flush(),
         download: (name, data) => saveFile(name, data), status,
         onChange: () => updatePlanFileName(), onLoaded: () => renderSet(),
         requestOpenFile: () => $('openplan-file').click()
       });
-      const stmt = c => S.lib[c] ?? BY[c]?.s ?? '';
+      planStore.connectFiles(planFiles);
+      const stmt = c => planStore.plan.lib[c] ?? BY[c]?.s ?? '';
       /* courses and ability levels */
-      const famOfY = yi => (COURSES[S.years[yi]?.course] || COURSES[DEFC]).id;
-      const vis = i => !!S.years[i] && !S.years[i].hidden; const visY = () => S.years.map((_, i) => i).filter(vis);
+      const famOfY = yi => (COURSES[planStore.plan.years[yi]?.course] || COURSES[DEFC]).id;
+      const vis = i => !!planStore.plan.years[i] && !planStore.plan.years[i].hidden; const visY = () => planStore.plan.years.map((_, i) => i).filter(vis);
       const famsUsed = () => [...new Set(visY().map(i => famOfY(i)))].sort((a, b) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b));
       /* pathways a year group uses (undefined = all); Core always */
-      const ypw = yi => { const y = S.years[yi]; return S.pathways.filter(p => p.id === 'core' || !y?.pws || y.pws.includes(p.id)) };
-      const levels = f => S.pathways.filter(p => visY().some(i => famOfY(i) === f && ypw(i).includes(p))).map(p => p.id);
-      function pwName(k) { return S.pathways.find(p => p.id === k)?.name || k }
-      const sheetTitle = (f, k) => `${S.faculty} - ${famName(f).toUpperCase()} OUTCOMES MAPPING SHEET${S.yt ? ' ' + S.yt : ''}` + (k ? ' – ' + k : '');
+      const ypw = yi => { const y = planStore.plan.years[yi]; return planStore.plan.pathways.filter(p => p.id === 'core' || !y?.pws || y.pws.includes(p.id)) };
+      const levels = f => planStore.plan.pathways.filter(p => visY().some(i => famOfY(i) === f && ypw(i).includes(p))).map(p => p.id);
+      function pwName(k) { return planStore.plan.pathways.find(p => p.id === k)?.name || k }
+      const sheetTitle = (f, k) => `${planStore.plan.faculty} - ${famName(f).toUpperCase()} OUTCOMES MAPPING SHEET${planStore.plan.yt ? ' ' + planStore.plan.yt : ''}` + (k ? ' – ' + k : '');
       /* undo */
-      const hist = planStore.history; function snap() { planStore.snapshot(S); $('undo').disabled = false }
-      function undo() { if (!hist.length) return; S = JSON.parse(hist.pop()); save(); $('undo').disabled = !hist.length; render(); status('Undone') }
+      const hist = planStore.history; function snap() { planStore.snapshot(planStore.plan); $('undo').disabled = false }
+      function undo() { if (!hist.length) return; planStore.undo(); save(); $('undo').disabled = !hist.length; render(); status('Undone') }
       $('undo').onclick = undo; addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); undo() } });
 
       /* ---------- weeks ---------- */
-      const calendar = new TermCalendar(() => S.terms);
+      const calendar = new TermCalendar(() => planStore.plan.terms);
       const offs = () => calendar.offsets(), total = () => calendar.total();
       const where = g => calendar.locate(g), lbl = g => calendar.label(g);
       const span = (s, l) => calendar.span(s, l), wkDate = (t, w) => calendar.weekDate(t, w);
-      const yTopics = yi => S.topics.filter(t => t.y === yi).sort((a, b) => a.start - b.start);
+      const yTopics = yi => planStore.plan.topics.filter(t => t.y === yi).sort((a, b) => a.start - b.start);
 
       /* ---------- outcomes ---------- */
-      /* outcomes kept in older plans (S.custom) that aren't in outcomes.json; shown under "Imported" */
+      /* outcomes kept in older plans (planStore.plan.custom) that aren't in outcomes.json; shown under "Imported" */
       const addCustom = (code, st) => library.addImported(code, st);
-      S.custom = S.custom || {}; for (const [c, v] of Object.entries(S.custom)) addCustom(c, v);
+      planStore.plan.custom = planStore.plan.custom || {}; for (const [c, v] of Object.entries(planStore.plan.custom)) addCustom(c, v);
       /* base rows for a course + anything ticked for this pathway in that course's topics */
       function rows(pw, f) {
         const base = baseRows(pw, f), have = new Set(base.map(o => o.code)), extra = [];
-        for (const t of S.topics) if (famOfY(t.y) === f) for (const c of t.out[pw] || []) if (!have.has(c) && BY[c]) { have.add(c); extra.push(BY[c]) }
+        for (const t of planStore.plan.topics) if (famOfY(t.y) === f) for (const c of t.out[pw] || []) if (!have.has(c) && BY[c]) { have.add(c); extra.push(BY[c]) }
         return extra.length ? [...base, ...extra.sort((a, b) => ORD.get(a.code) - ORD.get(b.code))] : base
       }
       function baseRows(pw, f) {
@@ -444,13 +438,13 @@
       }
       const groupName = o => o.shared ? SHARED_NAME : FA[o.fa] || o.faName || COURSES[o.course]?.name || '';
       /* name-based suggestions: an outcome matches when any of its keywords appears in the topic name (d = the plan the topic belongs to) */
-      function suggestCodes(t, d = S) {
+      function suggestCodes(t, d = planStore.plan) {
         const c = COURSES[d.years[t.y]?.course]; if (!c) return null; const n = t.name.toLowerCase(), hit = o => o.kw.some(w => n.includes(w));
         const r = {}, core = c.list.filter(o => o.k !== 'P' && hit(o)).map(o => o.code);
         for (const pc of CLIST) if (pc.pathwayFor.includes(c.id) && d.pathways.some(p => p.id === pc.pathway)) { const a = pc.list.filter(hit).map(o => o.code); if (a.length) r[pc.pathway] = a }
         if (!core.length && !Object.keys(r).length) return null; return { core, ...r }
       }
-      function suggest(t, d = S) {
+      function suggest(t, d = planStore.plan) {
         const r = suggestCodes(t, d); if (!r) return 0; let n = 0;
         for (const pw in r) { const a = t.out[pw] || (t.out[pw] = []); for (const c of [...SHARED.map(o => o.code), ...r[pw]]) if (!a.includes(c)) { a.push(c); n++ } } return n
       }
@@ -465,7 +459,7 @@
 
       /* ---------- planner ---------- */
       const plannerView = new PlannerView({
-        calendarElement: $('cal'), filtersElement: $('adders'), calendar, getPlan: () => S,
+        calendarElement: $('cal'), filtersElement: $('adders'), calendar, getPlan: () => planStore.plan,
         isVisible: i => vis(i), visibleYears: () => visY(), topicsForYear: i => yTopics(i),
         visibleEvents: () => visEvents(), topicOutcomes: (t, pw) => tOut(t, pw),
         sharedCode: WM.code, kinds: KINDS, eventStyle: e => evStyle(e), escape: esc,
@@ -477,9 +471,9 @@
       function renderPlan() { plannerView.render() }
       const okDate = v => /^(19|20)\d\d-\d\d-\d\d$/.test(v);
       const weeksBetween = (a, b) => TermCalendar.weeksBetween(a, b);
-      function termNote(i) { const t = S.terms[i]; if (!okDate(t.start || '')) return ''; const n = weeksBetween(t.start, t.end || ''); return n ? `Week 1 begins Mon ${wkDate(i, 0)} · ${n} weeks from the dates` : `Week 1 begins Mon ${wkDate(i, 0)}` }
+      function termNote(i) { const t = planStore.plan.terms[i]; if (!okDate(t.start || '')) return ''; const n = weeksBetween(t.start, t.end || ''); return n ? `Week 1 begins Mon ${wkDate(i, 0)} · ${n} weeks from the dates` : `Week 1 begins Mon ${wkDate(i, 0)}` }
       $('terms').addEventListener('change', e => {
-        const t = e.target, d = t.dataset, i = d.tw ?? d.ts ?? d.te; if (i === undefined) return; const tm = S.terms[i]; snap();
+        const t = e.target, d = t.dataset, i = d.tw ?? d.ts ?? d.te; if (i === undefined) return; const tm = planStore.plan.terms[i]; snap();
         if (d.tw !== undefined) tm.weeks = Math.max(1, Math.min(15, parseInt(t.value) || 1));
         else { if (t.value && !okDate(t.value)) return; tm[d.ts !== undefined ? 'start' : 'end'] = t.value; const n = weeksBetween(tm.start || '', tm.end || ''); if (n) { tm.weeks = n; const w = $('tw' + i); if (w) w.value = n } }
         save(); const nt = $('tn' + i); if (nt) nt.textContent = termNote(i); if (tab !== 'set') render()
@@ -495,165 +489,28 @@
       document.addEventListener('click', e => {
         const b = e.target.closest('[data-nsw]'); if (!b || !TD) return; const y = $('nswy').value, c = TD.calendars.find(c => c.id === b.dataset.nsw), T = c && c.years[y];
         if (!T) { status(`${c ? c.name : 'These dates'} are not available for ${y}`); return } snap();
-        S.terms = T.map(t => ({ start: t.start, end: t.end, weeks: weeksBetween(t.start, t.end) })); save(); renderSet(); status(`${TD.name} ${y} ${c.name} dates filled`)
+        planStore.plan.terms = T.map(t => ({ start: t.start, end: t.end, weeks: weeksBetween(t.start, t.end) })); save(); renderSet(); status(`${TD.name} ${y} ${c.name} dates filled`)
       });
       /* events: one row, coloured by year group. Assessments solid, other events tinted with a dashed edge, whole school navy */
-      const visEvents = () => S.events.filter(e => e.y < 0 || vis(e.y)).sort((a, b) => a.start - b.start);
-      const evColour = e => e.y < 0 || !S.years[e.y] ? '#041E42' : S.years[e.y].color;
+      const visEvents = () => planStore.plan.events.filter(e => e.y < 0 || vis(e.y)).sort((a, b) => a.start - b.start);
+      const evColour = e => e.y < 0 || !planStore.plan.years[e.y] ? '#041E42' : planStore.plan.years[e.y].color;
       function evStyle(e) {
         const c = evColour(e), solid = e.kind === 'assess' || e.y < 0, ink = e.y < 0 ? 'var(--white)' : lum(c) < 90 ? 'var(--white)' : 'var(--ink-on-colour)';
         return solid ? `background:${c};color:${ink}` : `background:color-mix(in srgb,${c} 40%,#fff);color:var(--ink-on-colour);border:2px dashed ${c}`
       }
-      function addTopic(yi, g) { snap(); const t = { id: nid(), y: yi, name: '', start: g, len: Math.min(3, total() - g) || 1, out: blankOut() }; S.topics.push(t); save(); renderPlan(); openEd('t', t.id, true) }
-      function addEvent(kind, g, y) { snap(); const ev = { id: nid(), name: kind === 'assess' ? 'Assessment Task' : '', kind, y: y ?? 0, start: g, len: 1 }; S.events.push(ev); save(); renderPlan(); openEd('e', ev.id, true) }
-      const find = (k, id) => (k === 't' ? S.topics : S.events).find(x => x.id === id);
+      function addTopic(yi, g) { snap(); const t = { id: nid(), y: yi, name: '', start: g, len: Math.min(3, total() - g) || 1, out: blankOut() }; planStore.plan.topics.push(t); save(); renderPlan(); openEd('t', t.id, true) }
+      function addEvent(kind, g, y) { snap(); const ev = { id: nid(), name: kind === 'assess' ? 'Assessment Task' : '', kind, y: y ?? 0, start: g, len: 1 }; planStore.plan.events.push(ev); save(); renderPlan(); openEd('e', ev.id, true) }
+      const find = (k, id) => (k === 't' ? planStore.plan.topics : planStore.plan.events).find(x => x.id === id);
 
-      /* editor */
-      let ED = null;
-      function weekOpts(sel) { const o = offs(); return S.terms.map((t, ti) => Array.from({ length: +t.weeks }, (_, w) => `<option value="${o[ti] + w}" ${o[ti] + w === sel ? 'selected' : ''}>Term ${ti + 1} Week ${w + 1}</option>`).join('')).join('') }
-      let ETAB = 'd';
-      /* editor text boxes grow with their text, up to about half the screen, then scroll */
-      const grow = el => { if (!el || el.tagName !== 'TEXTAREA' || !el.offsetParent) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, Math.round(innerHeight * 0.45)) + 'px' };
-      const growAll = () => document.querySelectorAll('#edin textarea').forEach(grow);
-      $('edin').addEventListener('input', e => grow(e.target)); addEventListener('resize', () => { if ($('ed').open) growAll() });
-      function openEd(k, id, isNew) {
-        const it = find(k, id); if (!it) return; OQ = ''; OF = 'mine'; if (isNew) ETAB = 'd'; ED = { k, id, isNew, before: JSON.stringify(S) }; let h;
-        const top = t => `<div class="edtop"><h2>${t}</h2><div class="row">${k === 't' ? '<button id="e-dl">Download unit overview</button>' : ''}<button class="hot" id="e-del">Delete</button><button id="e-cancel">Cancel</button><button class="go" id="e-done">Save</button></div></div>`;
-        if (k === 't') {
-          h = top(isNew ? 'New topic' : 'Edit topic') + `<div class="etabs" role="tablist">${[['d', 'Details'], ['o', 'Outcomes'], ['u', 'Unit overview']].map(([v, l]) => `<button role="tab" data-et="${v}" aria-selected="${v === ETAB}">${l}</button>`).join('')}</div><div class="epan" data-p="d" ${ETAB === 'd' ? '' : 'hidden'}><div class="f3 topic-details">
-  <div style="grid-column:1/-1"><label for="e-name">Topic name</label><input id="e-name" data-f="name" value="${esc(it.name)}" placeholder="e.g. Equations"></div>
-  <div><label for="e-y">Year group</label><select id="e-y" data-f="y">${S.years.map((y, i) => `<option value="${i}" ${i === it.y ? 'selected' : ''}>${esc(y.label)}</option>`).join('')}</select></div>
-  <div class="topic-start"><label for="e-s">Starts</label><select id="e-s" data-f="start">${weekOpts(it.start)}</select></div>
-  <div><label for="e-l">Weeks</label><input id="e-l" type="number" min="1" max="40" data-f="len" value="${it.len}"></div>
-  <div style="grid-column:1/-1"><label for="e-focus">Subtopic focus <span class="note">(shown on the scope)</span></label><textarea id="e-focus" data-f="focus" style="min-height:70px" placeholder="e.g. Students will recognise prime numbers and compute square and cube roots…">${esc(it.focus || '')}</textarea></div></div>
-  </div><div class="epan" data-p="o" ${ETAB === 'o' ? '' : 'hidden'}><div class="row" style="justify-content:space-between"><h3 style="margin:0;font-size:17px">Outcomes <span class="note" id="e-course"></span></h3><button id="e-sug">Suggest from name</button></div>
-  <div id="e-out" style="margin-top:8px"></div></div>
-  <div class="epan" data-p="u" ${ETAB === 'u' ? '' : 'hidden'} id="e-ov"></div>`
-        }
-        else {
-          h = top(isNew ? 'New assessment or event' : 'Edit assessment or event') + `<div class="f3">
-  <div style="grid-column:1/-1"><label for="e-name">Name</label><input id="e-name" data-f="name" value="${esc(it.name)}" placeholder="e.g. Assessment Task 2, Athletics carnival"></div>
-  <div><label for="e-kind">Type</label><select id="e-kind" data-f="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === it.kind ? 'selected' : ''}>${v.name}</option>`).join('')}</select></div>
-  <div><label for="e-y">Year group</label><select id="e-y" data-f="y"><option value="-1" ${it.y < 0 ? 'selected' : ''}>Whole school (all year groups)</option>${S.years.map((y, i) => `<option value="${i}" ${i === it.y ? 'selected' : ''}>${esc(y.label)}</option>`).join('')}</select></div>
-  <div><label for="e-s">Week</label><select id="e-s" data-f="start">${weekOpts(it.start)}</select></div>
-  <div><label for="e-l">Weeks</label><input id="e-l" type="number" min="1" max="40" data-f="len" value="${it.len}"></div></div>`
-        }
-
-        $('edin').innerHTML = h; if (k === 't') { outCols(it); ovPanel(it) }
-        const d = $('ed'); try { d.showModal() } catch (x) { d.setAttribute('open', '') } setTimeout(growAll, 0); setTimeout(() => { if (k !== 't' || ETAB === 'd') $('e-name').focus(); else document.querySelector('.etabs [aria-selected=true]')?.focus() }, 30)
-      }
-      /* every outcome, grouped by stage/course; the topic's own course first */
-      const impList = () => { const g = new Map(); for (const o of ALL) if (o.imp) { if (!g.has(o.faName)) g.set(o.faName, []); g.get(o.faName).push(o) } return [...g].map(([n, l]) => ({ key: 'imp:' + n, fam: 'IMP', name: n, list: l.sort((a, b) => a.code.localeCompare(b.code)) })) };
-      /* groups shown in the editor: shared outcomes, each course from outcomes.json, then anything imported by older plans */
-      const GROUPS = () => [...(SHARED.length ? [{ key: 'shared', fam: 'shared', name: SHARED_NAME, list: SHARED }] : []), ...CLIST.map(c => ({ key: c.id, fam: c.id, name: c.name, list: c.list, course: c })), ...impList()];
-      /* does this group belong with the topic's course: shared outcomes, the course itself, or a pathway course offered inside it */
-      const mine = (g, f) => g.fam === 'shared' || g.fam === f || !!(g.course && g.course.pathwayFor.includes(f));
-      let OQ = '', OF = 'mine';
-      function outCols(t) {
-        const f = famOfY(t.y), PWs = ypw(t.y); $('e-course').textContent = '· ' + (COURSES[S.years[t.y].course]?.name || S.years[t.y].course);
-        const ticked = c => PWs.some(p => (t.out[p.id] || []).includes(c));
-        const q = OQ.trim().toLowerCase(), match = o => !q || (o.code + ' ' + stmt(o.code) + ' ' + (FA[o.fa] || o.faName || '')).toLowerCase().includes(q);
-        let G = GROUPS().filter(g => OF === 'all' || OF === 'ticked' || (OF === 'mine' ? mine(g, f) : g.fam === OF));
-        const own = g => !!(g.course && g.fam === f); G.sort((a, b) => own(b) - own(a) || mine(b, f) - mine(a, f));
-        const sum = PWs.map(p => { const a = tOut(t, p.id).filter(c => c !== WM.code); return `<div><b>${esc(p.name)}</b><span class="cl">${a.length ? a.map(c => `<span class="cd">${c}</span>`).join('') : '<span class="note">none</span>'}</span></div>` }).join('');
-        let body = ''; for (const { name, list } of G) {
-          const L = list.filter(o => match(o) && (OF !== 'ticked' || ticked(o.code))); if (!L.length) continue;
-          body += `<tr class="og"><td colspan="${PWs.length + 1}">${esc(name)}</td></tr>` + L.map(o => `<tr class="${ticked(o.code) ? 'on' : ''}"><td><b>${o.code}</b>${o.k === 'P' ? ` <span class="tag">${esc(o.tags.join(' '))}</span>` : ''}<span>${esc(stmt(o.code))}</span></td>${PWs.map(p => `<td class="ck1"><input type="checkbox" aria-label="${esc(o.code)} ${esc(p.name)}" data-pw="${p.id}" data-c="${o.code}" ${(t.out[p.id] || []).includes(o.code) ? 'checked' : ''}></td>`).join('')}</tr>`).join('')
-        }
-        $('e-out').innerHTML = `<div class="osum">${sum}</div>
-  <div class="ofilt"><input id="e-q" type="search" placeholder="Search code, words or focus area, e.g. INT, fractions, probability" value="${esc(OQ)}"><select id="e-of" aria-label="Show">${[['mine', 'This course'], ['all', 'All stages and courses'], ['ticked', 'Ticked only'], ...GROUP_ORDER.map(g => [g, famName(g)]), ...(ALL.some(o => o.imp) ? [['IMP', 'Imported from older plans']] : [])].map(([v, l]) => `<option value="${esc(v)}" ${v === OF ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><button id="e-copy" title="Tick every Core outcome in every other pathway">Copy Core to all pathways</button></div>
-  <div class="otab"><table><thead><tr><th>Outcome</th>${PWs.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${PWs.length + 1}" class="note">No outcomes match.</td></tr>`}</tbody></table></div>`;
-        const qi = $('e-q'); if (document.activeElement?.id !== 'e-q' && OQ) qi.setSelectionRange(OQ.length, OQ.length)
-      }
-      /* unit overview: outcomes (from ticks), a description per pathway, background knowledge, key terms */
       const ovOf = t => t.ov || (t.ov = { desc: {}, bg: '', t1: '', t2: '', t3: '' });
-      const ovListInfo = {
-        bg: { label: 'Background knowledge item', placeholder: 'e.g. Rounding numbers to a specified degree of accuracy', add: 'Add background item', delimiter: '\n', separator: '\n' },
-        t1: { label: 'Tier 1 key term', placeholder: 'e.g. adjacent', add: 'Add key term', delimiter: ',', separator: ', ' },
-        t2: { label: 'Tier 2 key term', placeholder: 'e.g. ratio', add: 'Add key term', delimiter: ',', separator: ', ' },
-        t3: { label: 'Tier 3 key term', placeholder: 'e.g. hypotenuse', add: 'Add key term', delimiter: ',', separator: ', ' }
-      };
-      const ovListValues = (ov, key) => String(ov[key] || '').split(ovListInfo[key].delimiter).map(x => x.trim()).filter(Boolean);
-      const ovItemSize = value => Math.max(12, Math.min(40, value.length + 2));
-      const ovListItems = (key, values, startIndex = 0) => values.map((value, i) => {
-        const index = startIndex + i;
-        return `<div class="ovitem"><input data-ov-item="${key}" data-index="${index}" aria-label="${ovListInfo[key].label} ${index + 1}" value="${esc(value)}" size="${ovItemSize(value)}" placeholder="${ovListInfo[key].placeholder}"><button type="button" data-ov-remove="${key}" data-index="${index}" aria-label="Remove ${ovListInfo[key].label.toLowerCase()} ${index + 1}">&times;</button></div>`
-      }).join('');
-      const ovListEditor = (ov, key) => `<div class="ovlist-control"><div class="ovitems" data-ov-list="${key}">${ovListItems(key, ovListValues(ov, key))}</div><button type="button" class="mini ov-add" data-ov-add="${key}">+ ${ovListInfo[key].add}</button></div>`;
-      const setOvListValues = (ov, key, values) => { ov[key] = values.map(x => x.trim()).filter(Boolean).join(ovListInfo[key].separator) };
-      function ovPanel(t) {
-        const ov = ovOf(t), P = ypw(t.y), codes = [...new Set(P.flatMap(p => (t.out[p.id] || [])))].filter(c => c !== WM.code && BY[c]);
-        const tag = c => { const w = P.filter(p => tOut(t, p.id).includes(c)).map(p => p.name); return w.join(' / ') }, nesa = c => BY[c]?.k === 'P' ? BY[c].tags.join(', ') : '';
-        $('e-ov').innerHTML = `<div class="ovh" style="background:var(--red)">Outcomes</div>
-  <div class="ovout">${codes.length ? `<div class="orow oh"><span></span><span>A student:</span><span></span><span>Pathway</span></div>${codes.map((c, i) => `<div class="orow"><span class="n">${i + 1}.</span><b>${c}</b><span class="s">${esc(stmt(c))}${nesa(c) ? ` <em>(${esc(nesa(c))})</em>` : ''}</span><span class="pw">${esc(tag(c))}</span></div>`).join('')}` : '<p class="note" style="margin:0">No outcomes ticked yet: tick them on the Outcomes tab.</p>'}</div>
-  <div class="ovh" style="background:var(--orange);color:var(--ink-on-colour)">Pathway descriptions</div>
-  ${P.map((p, i) => `<div class="ovpw"><label for="ovd${i}">${esc(p.name)}</label><div><textarea id="ovd${i}" data-ov="desc" data-pid="${p.id}" placeholder="${i ? 'e.g. In addition to the above, students… or Same as above.' : 'e.g. Students demonstrate and explain…'}">${esc(ov.desc[p.id] || '')}</textarea>${i ? `<button class="mini" data-same="${p.id}">Same as above</button>` : ''}</div></div>`).join('')}
-  <div class="ovh" style="background:var(--blue)">Background knowledge</div>
-  <p class="note" style="margin:0 0 6px">One item per box; press Enter to add another. Background items print as dot points, four across.</p>
-  ${ovListEditor(ov, 'bg')}
-  <div class="ovh" style="background:var(--red)">Key terms</div>
-  ${[['t1', 'Tier 1', 'Everyday words'], ['t2', 'Tier 2', 'General academic words'], ['t3', 'Tier 3', 'Subject-specific terms']].map(([k, l, description]) => `<div class="ovt" data-tier="${k}"><span class="ovtier-label"><b>${l}</b><span>${description}</span></span>${ovListEditor(ov, k)}</div>`).join('')}`
-      }
-      $('edin').addEventListener('input', e => {
-        const t = e.target; if (!ED) return;
-        if (t.dataset.ovItem) {
-          t.size = ovItemSize(t.value);
-          const key = t.dataset.ovItem, values = [...$('e-ov').querySelectorAll('[data-ov-item]')].filter(x => x.dataset.ovItem === key).map(x => x.value);
-          setOvListValues(ovOf(find('t', ED.id)), key, values); save(); return
-        }
-        if (!t.dataset.ov) return; const it = find('t', ED.id), ov = ovOf(it); if (t.dataset.ov === 'desc') ov.desc[t.dataset.pid] = t.value; else ov[t.dataset.ov] = t.value; save()
+      const topicEditor = new TopicEditor({
+        $, getPlan: () => planStore.plan, replacePlan, find, offs, KINDS, esc, ALL, SHARED,
+        SHARED_NAME, CLIST, famOfY, ypw, COURSES, stmt, FA, GROUP_ORDER,
+        famName, tOut, WM, BY, ovOf, blankOut, suggest, save, renderPlan, hist,
+        status, unitBlob: (...args) => unitBlob(...args), saveFile, docErr, total, render
       });
-      $('edin').addEventListener('keydown', e => {
-        const t = e.target; if (!ED || !t.dataset.ovItem || e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
-        e.preventDefault(); if (t.value.trim()) t.closest('.ovlist-control').querySelector('[data-ov-add]').click()
-      });
-      $('edin').addEventListener('click', e => {
-        const b = e.target.closest('[data-et],[data-same],[data-ov-add],[data-ov-remove]'); if (!b || !ED) return;
-        if (b.dataset.et) { ETAB = b.dataset.et; for (const x of document.querySelectorAll('.etabs button')) x.setAttribute('aria-selected', x.dataset.et === ETAB); for (const p of document.querySelectorAll('.epan')) p.hidden = p.dataset.p !== ETAB; if (ETAB === 'u') ovPanel(find('t', ED.id)); setTimeout(growAll, 0); return }
-        if (b.dataset.ovAdd) {
-          const key = b.dataset.ovAdd, list = $('e-ov').querySelector(`[data-ov-list="${key}"]`), i = list.querySelectorAll('[data-ov-item]').length;
-          list.insertAdjacentHTML('beforeend', ovListItems(key, [''], i)); const fields = list.querySelectorAll('[data-ov-item]'); fields[fields.length - 1].focus(); return
-        }
-        if (b.dataset.ovRemove) {
-          const key = b.dataset.ovRemove, list = $('e-ov').querySelector(`[data-ov-list="${key}"]`), values = [...list.querySelectorAll('[data-ov-item]')].map(x => x.value);
-          values.splice(+b.dataset.index, 1); setOvListValues(ovOf(find('t', ED.id)), key, values); list.innerHTML = ovListItems(key, values); save();
-          const fields = list.querySelectorAll('[data-ov-item]'); if (fields.length) fields[Math.min(+b.dataset.index, fields.length - 1)].focus(); else list.parentElement.querySelector('[data-ov-add]').focus(); return
-        }
-        const it = find('t', ED.id), ov = ovOf(it); ov.desc[b.dataset.same] = 'Same as above.'; save(); ovPanel(it); setTimeout(growAll, 0)
-      });
-      function outRefresh(t) { const st = $('e-out').querySelector('.otab')?.scrollTop || 0, had = document.activeElement?.id === 'e-q'; outCols(t); const o = $('e-out').querySelector('.otab'); if (o) o.scrollTop = st; if (had) { const q = $('e-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length) } }
-      $('edin').addEventListener('input', e => { if (e.target.id === 'e-q') { OQ = e.target.value; outRefresh(find('t', ED.id)); return } });
-      $('edin').addEventListener('input', e => {
-        const t = e.target, f = t.dataset.f; if (!ED || !f || t.tagName === 'SELECT' && f === 'y') return; const it = find(ED.k, ED.id);
-        if (f === 'name' || f === 'focus') it[f] = t.value; else if (f === 'len') it.len = Math.max(1, Math.min(total() - it.start, parseInt(t.value) || 1)); else if (f === 'kind') it.kind = t.value; else it[f] = +t.value;
-        if (f === 'start') it.len = Math.min(it.len, total() - it.start); save(); renderPlan()
-      });
-      $('edin').addEventListener('change', e => {
-        const t = e.target; if (!ED) return;
-        if (t.dataset.f === 'y') { const it = find(ED.k, ED.id), was = ED.k === 't' ? famOfY(it.y) : null; it.y = +t.value; if (ED.k === 't' && famOfY(it.y) !== was) { it.out = blankOut(); suggest(it) } if (ED.k === 't') outCols(it); save(); renderPlan(); return }
-        if (t.id === 'e-of') { OF = t.value; outRefresh(find('t', ED.id)); return }
-        if (!t.dataset.pw) return; const it = find('t', ED.id), a = it.out[t.dataset.pw] || (it.out[t.dataset.pw] = []);
-        if (t.checked) { if (!a.includes(t.dataset.c)) a.push(t.dataset.c) } else a.splice(a.indexOf(t.dataset.c), 1); save(); outRefresh(it); renderPlan()
-      });
-      $('edin').addEventListener('click', e => {
-        const id = e.target.id; if (!ED) return; const it = find(ED.k, ED.id);
-        if (id === 'e-dl') { if (!window.JSZip) { status('The Word builder is still loading'); return } unitBlob(it).then(b => saveFile(`Unit Overview ${it.name} ${S.years[it.y].label}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx', b)).catch(docErr); return }
-        if (id === 'e-copy') { let n = 0; for (const p of ypw(it.y)) { if (p.id === 'core') continue; const a = it.out[p.id] || (it.out[p.id] = []); for (const c of it.out.core || []) if (!a.includes(c)) { a.push(c); n++ } } save(); outRefresh(it); status(`Copied ${n} ticks`); return }
-        if (id === 'e-sug') { const n = suggest(it); save(); outRefresh(it); status(n ? `Added ${n} outcomes` : 'Nothing matched this name: tick outcomes by hand') }
-        else if (id === 'e-del') { if (e.target.dataset.arm) { const arr = ED.k === 't' ? S.topics : S.events; if (!ED.isNew) { hist.push(ED.before); $('undo').disabled = false } arr.splice(arr.indexOf(it), 1); closeEd(true); status('Deleted. Undo brings it back.') } else { e.target.dataset.arm = 1; e.target.textContent = 'Tap again to delete' } }
-        else if (id === 'e-cancel') { S = JSON.parse(ED.isNew ? hist.pop() : ED.before); $('undo').disabled = !hist.length; closeEd(true) }
-        else if (id === 'e-done') closeEd()
-      });
-      $('ed').addEventListener('cancel', e => { e.preventDefault(); closeEd() });
-      function closeEd(skip) {
-        if (!ED) return; const it = find(ED.k, ED.id);
-        if (!skip && it) {
-          if (ED.isNew && ED.k === 't' && !it.name.trim()) { S.topics.splice(S.topics.indexOf(it), 1); hist.pop(); $('undo').disabled = !hist.length }
-          else if (ED.k === 't' && !Object.values(it.out).some(a => a.length)) suggest(it);
-          if (!ED.isNew && JSON.stringify(S) !== ED.before) { hist.push(ED.before); $('undo').disabled = false }
-        }
-        ED = null; save(); const d = $('ed'); try { d.close() } catch (x) { d.removeAttribute('open') } render()
-      }
+      const openEd = (k, id, isNew, tab) => topicEditor.open(k, id, isNew, tab);
+      const grow = el => topicEditor.grow(el);
 
       /* ---------- mapping ---------- */
       let curF = GROUP_ORDER[0], curPW = 'core';
@@ -667,15 +524,15 @@
         $('maptitle').textContent = sheetTitle(f, hasPW(f) && curPW !== 'core' ? pwName(curPW, f).toUpperCase() : '');
         $('copycore').style.display = curPW !== 'core' ? '' : 'none';
         const Y = famYears(f);
-        $('legend').innerHTML = Y.map(i => `<span><i style="background:${esc(S.years[i].color)}"></i>${esc(S.years[i].label)}</span>`).join('') + '<span><i style="border:2px dashed var(--line)"></i>not covered</span>';
+        $('legend').innerHTML = Y.map(i => `<span><i style="background:${esc(planStore.plan.years[i].color)}"></i>${esc(planStore.plan.years[i].label)}</span>`).join('') + '<span><i style="border:2px dashed var(--line)"></i>not covered</span>';
         const R = rows(curPW, f), n = nCols(f), YT = Y.map(i => yTopics(i));
         let h = `<tr><th colspan="2" style="text-align:left">${esc(pwName(curPW, f))}</th>${Array.from({ length: n }, (_, i) => `<th class="tn">Topic ${i + 1}</th>`).join('')}</tr>`;
-        Y.forEach((yi, j) => { const y = S.years[yi]; h += `<tr><th colspan="2" style="text-align:right;font-size:12px">${esc(y.label)} <span style="color:${esc(y.color)}">●</span></th>${Array.from({ length: n }, (_, c) => YT[j][c] ? `<td class="ty" style="background:${esc(y.color)}">${esc(YT[j][c].name)}</td>` : '<td></td>').join('')}</tr>` });
+        Y.forEach((yi, j) => { const y = planStore.plan.years[yi]; h += `<tr><th colspan="2" style="text-align:right;font-size:12px">${esc(y.label)} <span style="color:${esc(y.color)}">●</span></th>${Array.from({ length: n }, (_, c) => YT[j][c] ? `<td class="ty" style="background:${esc(y.color)}">${esc(YT[j][c].name)}</td>` : '<td></td>').join('')}</tr>` });
         let last = '', unc = 0, tot = 0;
         for (const o of R) {
           const g = groupName(o);
           if (g !== last) { h += `<tr class="grp"><td colspan="${n + 2}">${esc(g)}</td></tr>`; last = g }
-          let cnt = 0; const cells = Array.from({ length: n }, (_, c) => `<td class="c">${Y.map((yi, j) => { const t = YT[j][c]; if (!t) return ''; const p = (t.out[curPW] || []).includes(o.code); cnt += p; return `<button class="dot" style="--yc:${esc(S.years[yi].color)}" aria-pressed="${p}" aria-label="${esc(o.code)} ${esc(t.name)}" data-c="${o.code}" data-id="${t.id}"></button>` }).join('')}</td>`).join('');
+          let cnt = 0; const cells = Array.from({ length: n }, (_, c) => `<td class="c">${Y.map((yi, j) => { const t = YT[j][c]; if (!t) return ''; const p = (t.out[curPW] || []).includes(o.code); cnt += p; return `<button class="dot" style="--yc:${esc(planStore.plan.years[yi].color)}" aria-pressed="${p}" aria-label="${esc(o.code)} ${esc(t.name)}" data-c="${o.code}" data-id="${t.id}"></button>` }).join('')}</td>`).join('');
           if (!o.shared) { tot++; if (!cnt) unc++ }
           h += `<tr><td class="code">${o.code}${o.k === 'P' ? `<span class="tag">${esc(o.tags.join(' '))}</span>` : ''}</td><td class="st">${esc(stmt(o.code))}${!cnt && !o.shared ? '<i>not yet mapped</i>' : ''}</td>${cells}</tr>`
         }
@@ -688,16 +545,16 @@
         const b = e.target.closest('.dot'); if (!b) return; snap(); const t = find('t', b.dataset.id), a = t.out[curPW] || (t.out[curPW] = []), c = b.dataset.c;
         a.includes(c) ? a.splice(a.indexOf(c), 1) : a.push(c); save(); renderMap(); document.querySelector(`.dot[data-c="${c}"][data-id="${t.id}"]`)?.focus()
       });
-      $('copycore').onclick = () => { snap(); let n = 0; for (const t of S.topics) { if (famOfY(t.y) !== curF) continue; for (const c of t.out.core) if (!t.out[curPW].includes(c)) { t.out[curPW].push(c); n++ } } save(); renderMap(); status(`Copied ${n} Core outcomes`) };
+      $('copycore').onclick = () => { snap(); let n = 0; for (const t of planStore.plan.topics) { if (famOfY(t.y) !== curF) continue; for (const c of t.out.core) if (!t.out[curPW].includes(c)) { t.out[curPW].push(c); n++ } } save(); renderMap(); status(`Copied ${n} Core outcomes`) };
 
       /* ---------- overview ---------- */
       function overData() {
-        return S.years.map((y, yi) => {
+        return planStore.plan.years.map((y, yi) => {
           const T = yTopics(yi), used = ypw(yi).filter(p => p.id === 'core' || T.some(t => tOut(t, p.id).some(c => c !== WM.code))); return {
             hide: !vis(yi), y, yi, used, rows: T.map((t, i) => {
               const core = tOut(t, 'core').filter(c => c !== WM.code);
               return { i, t, core, by: Object.fromEntries(used.map(p => [p.id, p.id === 'core' ? core : tOut(t, p.id).filter(c => c !== WM.code && (p.id === 'LS' || !core.includes(c)))])) }
-            }), ev: S.events.filter(e => e.y < 0 || e.y === yi).sort((a, b) => a.start - b.start)
+            }), ev: planStore.plan.events.filter(e => e.y < 0 || e.y === yi).sort((a, b) => a.start - b.start)
           }
         }).filter(x => !x.hide)
       }
@@ -706,7 +563,7 @@
       const idb = () => IDB || (IDB = new Promise((ok, no) => { try { const r = indexedDB.open('ssg.img', 1); r.onupgradeneeded = () => r.result.createObjectStore('i'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) } catch (e) { no(e) } }));
       const idbDo = (mode, fn) => idb().then(db => new Promise((ok, no) => { const tx = db.transaction('i', mode), st = tx.objectStore('i'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error) }));
       function imgPut(id, url) { IMG.set(id, url); idbDo('readwrite', st => st.put(url, id)).catch(() => status('Images can only be kept until this page closes here. Download the plan to keep them.')) }
-      const usedImgs = () => { const u = new Set(); for (const t of S.topics) for (const b of t.prog || []) for (const r of b.rows) for (const k of PGF) for (const i of r.im?.[k] || []) u.add(i); return u };
+      const usedImgs = () => { const u = new Set(); for (const t of planStore.plan.topics) for (const b of t.prog || []) for (const r of b.rows) for (const k of PGF) for (const i of r.im?.[k] || []) u.add(i); return u };
       async function imgLoad() {
         try {
           const db = await idb(); await new Promise(ok => { const tx = db.transaction('i', 'readonly'), st = tx.objectStore('i'), rq = st.openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { IMG.set(c.key, c.value); c.continue() } else ok() }; rq.onerror = ok });
@@ -750,10 +607,10 @@
       function renderOver() {
         const V = visY(); if (!V.length) { $('ovout').innerHTML = '<p class="note">Show at least one year group on the planner.</p>'; return }
         if (OVY === null || !V.includes(OVY)) OVY = V[0];
-        $('ovy').innerHTML = V.map(i => `<button data-ovy="${i}" aria-pressed="${i === OVY}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(S.years[i].color)};margin-right:6px"></i>${esc(S.years[i].label)}</button>`).join('');
+        $('ovy').innerHTML = V.map(i => `<button data-ovy="${i}" aria-pressed="${i === OVY}"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(planStore.plan.years[i].color)};margin-right:6px"></i>${esc(planStore.plan.years[i].label)}</button>`).join('');
         $('ovt').value = OVT; if ($('ovq').value !== OVQ) $('ovq').value = OVQ;
-        const y = S.years[OVY], P = ypw(OVY), o = offs(), q = OVQ.trim().toLowerCase();
-        const inTerm = t => OVT === 'all' || (() => { const ti = +OVT, a = o[ti], z = a + (+S.terms[ti].weeks || 0); return t.start < z && t.start + t.len > a })();
+        const y = planStore.plan.years[OVY], P = ypw(OVY), o = offs(), q = OVQ.trim().toLowerCase();
+        const inTerm = t => OVT === 'all' || (() => { const ti = +OVT, a = o[ti], z = a + (+planStore.plan.terms[ti].weeks || 0); return t.start < z && t.start + t.len > a })();
         const all = yTopics(OVY);
         const hay = t => { const ov = ovOf(t); return [t.name, t.focus, ...(t.prog || []).flatMap(b => [b.sc, b.code, ...b.rows.flatMap(r => [r.c, r.ex, r.res])]), ...P.flatMap(p => t.out[p.id] || []), ...Object.values(ov.desc), ov.bg, ov.t1, ov.t2, ov.t3].join(' ').toLowerCase() };
         const list = all.filter(t => inTerm(t) && (!q || hay(t).includes(q)));
@@ -764,7 +621,7 @@
           const codes = [...new Set(P.flatMap(p => (t.out[p.id] || [])))].filter(c => c !== WM.code && BY[c]);
           const tag = c => P.filter(p => (t.out[p.id] || []).includes(c)).map(p => p.name).join(' / ');
           const descs = P.filter(p => (ov.desc[p.id] || '').trim()), bg = ov.bg.split('\n').map(x => x.trim()).filter(Boolean), kt = [ov.t1, ov.t2, ov.t3].filter(x => x.trim()).length;
-          const evs = S.events.filter(e => (e.y === OVY || e.y < 0) && e.start < t.start + t.len && e.start + e.len > t.start);
+          const evs = planStore.plan.events.filter(e => (e.y === OVY || e.y < 0) && e.start < t.start + t.len && e.start + e.len > t.start);
           const badge = (ok, l) => `<span class="${ok ? '' : 'miss'}">${l}</span>`;
           return `<article class="tc" data-id="${t.id}"><div class="tch"><span class="no" style="background:${esc(y.color)}">${i + 1}</span>
    <div><h3>${esc(t.name || 'Untitled topic')}</h3><p>${span(t.start, t.len)} · ${t.len} week${t.len === 1 ? '' : 's'}${evs.length ? ' · ' + evs.map(e => esc(e.name)).join(', ') : ''}</p>
@@ -817,67 +674,67 @@
           save(); renderOver(); return
         }
         if (d.ovtg) { OVC.has(d.ovtg) ? OVC.delete(d.ovtg) : OVC.add(d.ovtg); renderOver() }
-        else if (d.oved) { ETAB = 'd'; openEd('t', d.oved) }
-        else if (d.ovdl) { const it = find('t', d.ovdl); if (!window.JSZip) { status('The Word builder is still loading'); return } progBlob(it).then(bl => saveFile(`Program ${it.name} ${S.years[it.y].label}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx', bl)).catch(docErr) }
+        else if (d.oved) openEd('t', d.oved, false, 'd')
+        else if (d.ovdl) { const it = find('t', d.ovdl); if (!window.JSZip) { status('The Word builder is still loading'); return } progBlob(it).then(bl => saveFile(`Program ${it.name} ${planStore.plan.years[it.y].label}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx', bl)).catch(docErr) }
       });
 
       /* ---------- settings ---------- */
       const courseOpts = sel => [...SEL, ...(COURSES[sel] && !SEL.includes(COURSES[sel]) ? [COURSES[sel]] : []), ...(sel && !COURSES[sel] ? [{ id: sel, name: sel + ' (not in outcomes.json)' }] : [])].map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
       function renderSet() {
-        renderTermDates(); $('terms').innerHTML = S.terms.map((t, i) => `<div class="tm"><b>Term ${i + 1}</b><div><label for="ts${i}">First day</label><input id="ts${i}" type="date" data-ts="${i}" value="${esc(t.start)}"></div><div><label for="te${i}">Last day</label><input id="te${i}" type="date" data-te="${i}" value="${esc(t.end || '')}"></div><div><label for="tw${i}">Weeks</label><input id="tw${i}" type="number" min="1" max="15" data-tw="${i}" value="${t.weeks}"></div><p class="note" id="tn${i}" style="margin:0;align-self:center">${termNote(i)}</p></div>`).join('');
-        $('s-sch').value = S.school; $('s-fac').value = S.faculty; $('s-yt').value = S.yt; $('tprev').textContent = sheetTitle(famsUsed()[0] || GROUP_ORDER[0]);
-        $('yrs').innerHTML = S.years.map((y, i) => `<div class="yr${i ? ' rest' : ''}"><div><label for="yl${i}">Year group</label><input id="yl${i}" data-yl="${i}" value="${esc(y.label)}"></div><div><label for="yo${i}">Course</label><select id="yo${i}" data-yo="${i}">${courseOpts(y.course)}</select></div><div><label for="yc${i}">Colour</label><input type="color" id="yc${i}" data-yc="${i}" value="${esc(y.color)}"></div>${i ? `<button data-yu="${i}" aria-label="Move ${esc(y.label)} up">↑</button>` : '<span></span>'}${S.years.length > 1 ? `<button data-yd="${i}">Remove</button>` : '<span></span>'}<div class="ypw"><span class="note">Pathways:</span>${S.pathways.map(p => `<label class="pchip"><input type="checkbox" data-yp="${i}" data-pid="${p.id}" ${ypw(i).includes(p) ? 'checked' : ''} ${p.id === 'core' ? 'disabled' : ''}> ${esc(p.name)}</label>`).join('')}</div></div>`).join('') + `<p class="note" style="margin:4px 0 12px">Order here is the order of rows in the planner and on the sheets. Removing a year group also removes its topics and assessments (Undo brings them back).</p>`;
+        renderTermDates(); $('terms').innerHTML = planStore.plan.terms.map((t, i) => `<div class="tm"><b>Term ${i + 1}</b><div><label for="ts${i}">First day</label><input id="ts${i}" type="date" data-ts="${i}" value="${esc(t.start)}"></div><div><label for="te${i}">Last day</label><input id="te${i}" type="date" data-te="${i}" value="${esc(t.end || '')}"></div><div><label for="tw${i}">Weeks</label><input id="tw${i}" type="number" min="1" max="15" data-tw="${i}" value="${t.weeks}"></div><p class="note" id="tn${i}" style="margin:0;align-self:center">${termNote(i)}</p></div>`).join('');
+        $('s-sch').value = planStore.plan.school; $('s-fac').value = planStore.plan.faculty; $('s-yt').value = planStore.plan.yt; $('tprev').textContent = sheetTitle(famsUsed()[0] || GROUP_ORDER[0]);
+        $('yrs').innerHTML = planStore.plan.years.map((y, i) => `<div class="yr${i ? ' rest' : ''}"><div><label for="yl${i}">Year group</label><input id="yl${i}" data-yl="${i}" value="${esc(y.label)}"></div><div><label for="yo${i}">Course</label><select id="yo${i}" data-yo="${i}">${courseOpts(y.course)}</select></div><div><label for="yc${i}">Colour</label><input type="color" id="yc${i}" data-yc="${i}" value="${esc(y.color)}"></div>${i ? `<button data-yu="${i}" aria-label="Move ${esc(y.label)} up">↑</button>` : '<span></span>'}${planStore.plan.years.length > 1 ? `<button data-yd="${i}">Remove</button>` : '<span></span>'}<div class="ypw"><span class="note">Pathways:</span>${planStore.plan.pathways.map(p => `<label class="pchip"><input type="checkbox" data-yp="${i}" data-pid="${p.id}" ${ypw(i).includes(p) ? 'checked' : ''} ${p.id === 'core' ? 'disabled' : ''}> ${esc(p.name)}</label>`).join('')}</div></div>`).join('') + `<p class="note" style="margin:4px 0 12px">Order here is the order of rows in the planner and on the sheets. Removing a year group also removes its topics and assessments (Undo brings them back).</p>`;
         renderEval();
-        $('pathcfg').innerHTML = S.pathways.map((p, i) => `<div class="pwr"><input aria-label="Pathway name" data-pn="${i}" value="${esc(p.name)}">${i ? `<button data-pu="${i}" aria-label="Move ${esc(p.name)} up">↑</button>` : '<span></span>'}${p.id === 'core' ? '<span class="note">always kept</span>' : `<button data-pd="${i}">Remove</button>`}</div>`).join('')
+        $('pathcfg').innerHTML = planStore.plan.pathways.map((p, i) => `<div class="pwr"><input aria-label="Pathway name" data-pn="${i}" value="${esc(p.name)}">${i ? `<button data-pu="${i}" aria-label="Move ${esc(p.name)} up">↑</button>` : '<span></span>'}${p.id === 'core' ? '<span class="note">always kept</span>' : `<button data-pd="${i}">Remove</button>`}</div>`).join('')
       }
       function renderEval() {
-        const e = S.eval; $('ev-url').value = e.url; $('ev-txt').value = e.text;
+        const e = planStore.plan.eval; $('ev-url').value = e.url; $('ev-txt').value = e.text;
         $('evf').innerHTML = e.fields.length ? `<div class="evr evh"><span>Question id</span><span>Fills with</span><span></span><span>Choice question</span><span></span></div>` + e.fields.map((f, i) => `<div class="evr"><input aria-label="Question id" data-evq="${i}" value="${esc(f.q)}" placeholder="r1234abcd…" spellcheck="false">
   <select aria-label="Fills with" data-evs="${i}">${Object.entries(EVSRC).map(([k, v]) => `<option value="${k}" ${k === f.src ? 'selected' : ''}>${v}</option>`).join('')}</select>
   ${f.src === 'custom' ? `<input aria-label="Fixed text" data-evv="${i}" value="${esc(f.val)}" placeholder="Text to fill in">` : '<span></span>'}
   <label class="chk"><input type="checkbox" data-evc="${i}" ${f.choice ? 'checked' : ''}> Choice</label><button data-evd="${i}" aria-label="Remove field">Remove</button></div>`).join('') : '<p class="note">No answers are filled in: the link opens the blank form.</p>';
         evPrev()
       }
-      function evPrev() { const t = S.topics[0], u = t ? evalURL(t) : ''; $('evprev').innerHTML = !S.eval.url ? 'No form link: the Evaluation box will be left empty.' : u ? `Test with your first topic (${esc(t.name)}): <a href="${esc(u)}" target="_blank" rel="noopener">open the pre-filled form</a>` : 'That form link doesn’t look like a web address.' }
+      function evPrev() { const t = planStore.plan.topics[0], u = t ? evalURL(t) : ''; $('evprev').innerHTML = !planStore.plan.eval.url ? 'No form link: the Evaluation box will be left empty.' : u ? `Test with your first topic (${esc(t.name)}): <a href="${esc(u)}" target="_blank" rel="noopener">open the pre-filled form</a>` : 'That form link doesn’t look like a web address.' }
       $('v-set').addEventListener('input', e => {
         const t = e.target, d = t.dataset;
-        if (t.id === 'ev-txt') { S.eval.text = t.value; save(); return }
-        if (t.id === 'ev-url') { S.eval.url = t.value.trim(); save(); evPrev(); return }
-        if (d.evq !== undefined) { S.eval.fields[+d.evq].q = t.value.trim(); save(); evPrev(); return }
-        if (d.evv !== undefined) { S.eval.fields[+d.evv].val = t.value; save(); evPrev(); return }
-        if (t.id === 's-sch') S.school = t.value; else if (t.id === 's-fac') S.faculty = t.value; else if (t.id === 's-yt') S.yt = t.value; else if (d.yl) S.years[d.yl].label = t.value; else if (d.yc) S.years[d.yc].color = t.value; else if (d.pn !== undefined) S.pathways[d.pn].name = t.value;
+        if (t.id === 'ev-txt') { planStore.plan.eval.text = t.value; save(); return }
+        if (t.id === 'ev-url') { planStore.plan.eval.url = t.value.trim(); save(); evPrev(); return }
+        if (d.evq !== undefined) { planStore.plan.eval.fields[+d.evq].q = t.value.trim(); save(); evPrev(); return }
+        if (d.evv !== undefined) { planStore.plan.eval.fields[+d.evv].val = t.value; save(); evPrev(); return }
+        if (t.id === 's-sch') planStore.plan.school = t.value; else if (t.id === 's-fac') planStore.plan.faculty = t.value; else if (t.id === 's-yt') planStore.plan.yt = t.value; else if (d.yl) planStore.plan.years[d.yl].label = t.value; else if (d.yc) planStore.plan.years[d.yc].color = t.value; else if (d.pn !== undefined) planStore.plan.pathways[d.pn].name = t.value;
         $('tprev').textContent = sheetTitle(famsUsed()[0] || GROUP_ORDER[0]); save()
       });
       $('v-set').addEventListener('change', e => {
         const t = e.target, d = t.dataset;
-        if (t.id === 'ev-url') { const p = parseEvalLink(t.value); if (p && p.fields.length) { snap(); S.eval.url = p.url; S.eval.fields = p.fields; save(); renderEval(); status(`Pre-filled link read: ${p.fields.length} field${p.fields.length === 1 ? '' : 's'}. Check what each one fills with.`) } return }
-        if (d.evs !== undefined) { snap(); S.eval.fields[+d.evs].src = t.value; save(); renderEval(); return }
-        if (d.evc !== undefined) { S.eval.fields[+d.evc].choice = t.checked; save(); evPrev(); return }
-        if (d.yp !== undefined) { const y = S.years[+d.yp]; snap(); const cur = ypw(+d.yp).map(p => p.id); y.pws = t.checked ? [...new Set([...cur, d.pid])] : cur.filter(x => x !== d.pid); save(); return }
+        if (t.id === 'ev-url') { const p = parseEvalLink(t.value); if (p && p.fields.length) { snap(); planStore.plan.eval.url = p.url; planStore.plan.eval.fields = p.fields; save(); renderEval(); status(`Pre-filled link read: ${p.fields.length} field${p.fields.length === 1 ? '' : 's'}. Check what each one fills with.`) } return }
+        if (d.evs !== undefined) { snap(); planStore.plan.eval.fields[+d.evs].src = t.value; save(); renderEval(); return }
+        if (d.evc !== undefined) { planStore.plan.eval.fields[+d.evc].choice = t.checked; save(); evPrev(); return }
+        if (d.yp !== undefined) { const y = planStore.plan.years[+d.yp]; snap(); const cur = ypw(+d.yp).map(p => p.id); y.pws = t.checked ? [...new Set([...cur, d.pid])] : cur.filter(x => x !== d.pid); save(); return }
         if (d.yo !== undefined) {
-          snap(); const i = +d.yo, was = famOfY(i); S.years[i].course = t.value; const now = famOfY(i);
-          for (const tp of S.topics) if (tp.y === i) { if (now !== was) tp.out = blankOut(); suggest(tp) } save(); status('Course changed: outcomes re-suggested for its topics')
+          snap(); const i = +d.yo, was = famOfY(i); planStore.plan.years[i].course = t.value; const now = famOfY(i);
+          for (const tp of planStore.plan.topics) if (tp.y === i) { if (now !== was) tp.out = blankOut(); suggest(tp) } save(); status('Course changed: outcomes re-suggested for its topics')
         }
         save()
       });
       $('v-set').addEventListener('click', e => {
         const d = e.target.dataset;
-        if (e.target.id === 'addev') { snap(); S.eval.fields.push({ q: '', src: 'custom', choice: false, val: '' }); save(); renderEval(); $('evf').querySelectorAll('[data-evq]')[S.eval.fields.length - 1]?.focus(); return }
-        if (d.evd !== undefined) { snap(); S.eval.fields.splice(+d.evd, 1); save(); renderEval(); return }
-        if (e.target.id === 'addyr') { snap(); const last = S.years.at(-1), n = parseInt(last.label.replace(/\D/g, '')) || 7; S.years.push({ label: 'Year ' + Math.min(12, n + 1), color: PALETTE[S.years.length % PALETTE.length], course: last.course, ...(last.pws ? { pws: [...last.pws] } : {}) }); save(); renderSet(); $('yl' + (S.years.length - 1)).focus() }
-        else if (e.target.id === 'addpw') { snap(); S.pathways.push({ id: 'p' + nid(), name: 'New pathway' }); save(); renderSet(); const ins = $('pathcfg').querySelectorAll('input'); ins[ins.length - 1].select() }
-        else if (d.pu !== undefined) { const i = +d.pu; snap();[S.pathways[i], S.pathways[i - 1]] = [S.pathways[i - 1], S.pathways[i]]; save(); renderSet() }
+        if (e.target.id === 'addev') { snap(); planStore.plan.eval.fields.push({ q: '', src: 'custom', choice: false, val: '' }); save(); renderEval(); $('evf').querySelectorAll('[data-evq]')[planStore.plan.eval.fields.length - 1]?.focus(); return }
+        if (d.evd !== undefined) { snap(); planStore.plan.eval.fields.splice(+d.evd, 1); save(); renderEval(); return }
+        if (e.target.id === 'addyr') { snap(); const last = planStore.plan.years.at(-1), n = parseInt(last.label.replace(/\D/g, '')) || 7; planStore.plan.years.push({ label: 'Year ' + Math.min(12, n + 1), color: PALETTE[planStore.plan.years.length % PALETTE.length], course: last.course, ...(last.pws ? { pws: [...last.pws] } : {}) }); save(); renderSet(); $('yl' + (planStore.plan.years.length - 1)).focus() }
+        else if (e.target.id === 'addpw') { snap(); planStore.plan.pathways.push({ id: 'p' + nid(), name: 'New pathway' }); save(); renderSet(); const ins = $('pathcfg').querySelectorAll('input'); ins[ins.length - 1].select() }
+        else if (d.pu !== undefined) { const i = +d.pu; snap();[planStore.plan.pathways[i], planStore.plan.pathways[i - 1]] = [planStore.plan.pathways[i - 1], planStore.plan.pathways[i]]; save(); renderSet() }
         else if (d.pd !== undefined) {
           const i = +d.pd; if (!e.target.dataset.arm) { e.target.dataset.arm = 1; e.target.textContent = 'Tap again: removes its ticks'; return }
-          snap(); const id = S.pathways[i].id; S.pathways.splice(i, 1); S.topics.forEach(t => delete t.out[id]); S.years.forEach(y => { if (y.pws) y.pws = y.pws.filter(x => x !== id) }); save(); renderSet(); status('Pathway removed. Undo brings it back.')
+          snap(); const id = planStore.plan.pathways[i].id; planStore.plan.pathways.splice(i, 1); planStore.plan.topics.forEach(t => delete t.out[id]); planStore.plan.years.forEach(y => { if (y.pws) y.pws = y.pws.filter(x => x !== id) }); save(); renderSet(); status('Pathway removed. Undo brings it back.')
         }
-        else if (d.yu !== undefined) { const i = +d.yu, j = i - 1; snap();[S.years[i], S.years[j]] = [S.years[j], S.years[i]]; const sw = y => y === i ? j : y === j ? i : y; S.topics.forEach(t => t.y = sw(t.y)); S.events.forEach(v => v.y = sw(v.y)); save(); renderSet(); $('yrs').querySelector(`[data-yu="${j}"]`)?.focus() }
+        else if (d.yu !== undefined) { const i = +d.yu, j = i - 1; snap();[planStore.plan.years[i], planStore.plan.years[j]] = [planStore.plan.years[j], planStore.plan.years[i]]; const sw = y => y === i ? j : y === j ? i : y; planStore.plan.topics.forEach(t => t.y = sw(t.y)); planStore.plan.events.forEach(v => v.y = sw(v.y)); save(); renderSet(); $('yrs').querySelector(`[data-yu="${j}"]`)?.focus() }
         else if (d.yd !== undefined) {
           const i = +d.yd; if (!e.target.dataset.arm) { e.target.dataset.arm = 1; e.target.textContent = 'Tap again: removes its topics'; return }
-          snap(); S.topics = S.topics.filter(t => t.y !== i).map(t => ({ ...t, y: t.y > i ? t.y - 1 : t.y })); S.events = S.events.filter(v => v.y !== i).map(v => ({ ...v, y: v.y > i ? v.y - 1 : v.y })); S.years.splice(i, 1); save(); renderSet()
+          snap(); planStore.plan.topics = planStore.plan.topics.filter(t => t.y !== i).map(t => ({ ...t, y: t.y > i ? t.y - 1 : t.y })); planStore.plan.events = planStore.plan.events.filter(v => v.y !== i).map(v => ({ ...v, y: v.y > i ? v.y - 1 : v.y })); planStore.plan.years.splice(i, 1); save(); renderSet()
         }
       });
-      $('auto').onclick = () => { snap(); let n = 0; const miss = []; for (const t of S.topics) { const k = suggest(t); n += k; if (!suggestCodes(t)) miss.push(t.name) } save(); $('automsg').textContent = `Added ${n} outcomes.` + (miss.length ? ` Nothing matched: ${[...new Set(miss)].join(', ')}.` : '') };
+      $('auto').onclick = () => { snap(); let n = 0; const miss = []; for (const t of planStore.plan.topics) { const k = suggest(t); n += k; if (!suggestCodes(t)) miss.push(t.name) } save(); $('automsg').textContent = `Added ${n} outcomes.` + (miss.length ? ` Nothing matched: ${[...new Set(miss)].join(', ')}.` : '') };
 
       /* ---------- library (read-only view of outcomes.json) ---------- */
       const libOpts = () => [...GROUP_ORDER.map(g => [g, famName(g)]), ...(ALL.some(o => o.imp) ? [['IMP', 'Imported from older plans']] : [])];
@@ -931,8 +788,8 @@
         d.events = (Array.isArray(d.events) ? d.events : []).filter(e => e && e.name).map(e => { const start = Math.max(0, Math.min(T - 1, parseInt(e.start) || 0)); return { id: String(e.id || nid()), name: String(e.name), kind: KINDS[e.kind] ? e.kind : 'event', y: Number.isInteger(e.y) && e.y >= -1 && e.y < NY ? e.y : -1, start, len: Math.max(1, Math.min(T - start, parseInt(e.len) || 1)) } });
         d.eval = cleanEval(d.eval || def.eval); d.lib = d.lib && typeof d.lib === 'object' ? d.lib : {}; d.custom = d.custom && typeof d.custom === 'object' ? d.custom : {}; for (const k of ['fresh', 'sampleNote', 's4p', 'paths']) delete d[k]; return d
       }
-      function loadPlan(d) { if (d && d.images && typeof d.images === 'object') { for (const [k, v] of Object.entries(d.images)) if (typeof v === 'string' && /^data:image\//.test(v)) imgPut(k, v) } if (d) delete d.images; d = normalise(d); snap(); S = d; for (const [c, v] of Object.entries(S.custom)) addCustom(c, v); save(); render(); status(`Plan loaded: ${S.years.length} year group${S.years.length === 1 ? '' : 's'}, ${S.topics.length} topics`) }
-      const planJSON = () => { const u = [...usedImgs()].filter(i => IMG.has(i)); return JSON.stringify({ $schema: './plan.schema.json', ...S, ...(u.length ? { images: Object.fromEntries(u.map(i => [i, IMG.get(i)])) } : {}) }, null, 1) };
+      function loadPlan(d) { if (d && d.images && typeof d.images === 'object') { for (const [k, v] of Object.entries(d.images)) if (typeof v === 'string' && /^data:image\//.test(v)) imgPut(k, v) } if (d) delete d.images; d = normalise(d); snap(); replacePlan(d); for (const [c, v] of Object.entries(planStore.plan.custom)) addCustom(c, v); save(); render(); status(`Plan loaded: ${planStore.plan.years.length} year group${planStore.plan.years.length === 1 ? '' : 's'}, ${planStore.plan.topics.length} topics`) }
+      const planJSON = () => { const u = [...usedImgs()].filter(i => IMG.has(i)); return JSON.stringify({ $schema: './plan.schema.json', ...planStore.plan, ...(u.length ? { images: Object.fromEntries(u.map(i => [i, IMG.get(i)])) } : {}) }, null, 1) };
       $('openplan').onclick = () => planFiles.open();
       $('saveplan').onclick = () => planFiles.save();
       $('saveasplan').onclick = () => planFiles.saveAs();
@@ -950,357 +807,30 @@
       });
       addEventListener('beforeunload', e => { if (!planFiles.dirty) return; e.preventDefault(); e.returnValue = '' });
 
-      /* ---------- Word export (A3, matches the faculty mapping sheet) ---------- */
-      const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-      /* logo cell for the A3 sheets: scaled to 143pt wide from the PNG's own size; blank when no logo.png was found */
-      function logoPara(D) {
-        if (!LOGO_BYTES) return P(''); const v = new DataView(LOGO_BYTES.buffer, LOGO_BYTES.byteOffset), w = v.getUint32(16), hh = v.getUint32(20);
-        return P(new D.ImageRun({ type: 'png', data: LOGO_BYTES, transformation: { width: 143, height: Math.round(143 * hh / w) || 136 } }), { al: D.AlignmentType.CENTER })
-      }
-      /* ===== Word document palette: hex without '#', as Word wants it. The scope/unit/program layouts follow the faculty's own documents. ===== */
-      const DOC = {
-        navy: '041E42',   /* unit overview and program bands, evaluation box */
-        slate: '44546A',  /* scope term tables: year/term/week label cells (the faculty scope uses this blue-grey, not the brand navy) */
-        red: 'C60C30', blue: '0089C4', orange: 'FFA100',
-        white: 'FFFFFF', black: '000000',
-        muted: '595959',  /* small secondary text */
-        band: 'D9D9D9',   /* mapping sheet group rows, overview table header */
-        grey: 'E7E6E6',   /* scope unit-title row, alternate pathway rows */
-        bandSC: 'D0CECE', /* program success-criterion band */
-        tiers: ['C0EBFF', 'FBC6D0', 'FFECCC'], /* key terms tiers 1-3; outcome rows on the scope cycle through them */
-        border: '808080', borderLight: 'A3A3A3',
-        link: '0563C1'
-      };
       const hex = c => c.replace('#', '').toUpperCase();
       const lum = c => { const n = parseInt(hex(c), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 };
-      const tint = (c, p) => { const n = parseInt(hex(c), 16), m = x => Math.round(x + (255 - x) * (1 - p)).toString(16).padStart(2, '0'); return m(n >> 16) + m((n >> 8) & 255) + m(n & 255) };
       const W = () => window.docx;
-      /* text run / paragraph / cell helpers. sizes in points */
-      const run = (t, o = {}) => new (W().TextRun)({ text: t, bold: o.b, size: Math.round((o.pt || 11) * 2), color: o.color, font: o.font || 'Arial' });
-      const P = (kids, o = {}) => new (W().Paragraph)({ alignment: o.al, spacing: { before: o.before || 0, after: o.after || 0, line: 240, lineRule: W().LineRuleType.AUTO }, children: [].concat(kids).map(k => typeof k === 'string' ? run(k, o) : k) });
-      function C(kids, o = {}) {
-        const D = W(); return new D.TableCell({
-          children: [].concat(kids).map(k => k instanceof D.Paragraph || k instanceof D.Table ? k : P(k ?? '', o)), columnSpan: o.span, rowSpan: o.rows, width: o.w ? { size: o.w, type: D.WidthType.DXA } : undefined,
-          shading: o.fill ? { fill: hex(o.fill), type: D.ShadingType.CLEAR, color: 'auto' } : undefined, verticalAlign: o.v || D.VerticalAlign.CENTER, margins: o.m
-        })
-      }
-      const BORD = () => { const D = W(), b = { style: D.BorderStyle.SINGLE, size: 4, color: DOC.black }; return { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b } };
-      const PAGE = () => { const D = W(); return { size: { width: 16838, height: 23811, orientation: D.PageOrientation.LANDSCAPE }, margin: { top: 720, bottom: 720, left: 720, right: 720, header: 709, footer: 709 } } };
-      const TW = 22371;
-      /* mapping sheet: grid widths taken from the faculty sheet (1843 / 2503 / 1891 / topics) */
-      function mappingTable(f, pw) {
-        const D = W(), Y = famYears(f), YT = Y.map(i => yTopics(i)), n = nCols(f), R = rows(pw, f);
-        const cw = Math.floor((TW - 1843 - 2503 - 1891) / n), grid = [1843, 2503, 1891, ...Array(n).fill(cw)];
-        const AN = (t, o = {}) => run(t, { font: 'Arial Narrow', pt: 15, ...o });
-        const trs = [];
-        trs.push(new D.TableRow({
-          tableHeader: true, height: { value: 440, rule: D.HeightRule.ATLEAST }, children: [
-            C(logoPara(D), { span: 2, rows: 1 + Y.length, fill: DOC.white }),
-            C('', { fill: DOC.white }), ...Array.from({ length: n }, (_, i) => C(P(AN(`Topic ${i + 1}`), { al: D.AlignmentType.CENTER }), { fill: DOC.white }))]
-        }));
-        Y.forEach((yi, j) => {
-          const y = S.years[yi]; trs.push(new D.TableRow({
-            tableHeader: true, children: [
-              C(P([AN(y.label + ' - '), run('●', { font: 'Arial Narrow', pt: 19, color: hex(y.color) })], { al: D.AlignmentType.RIGHT })),
-              ...Array.from({ length: n }, (_, c) => YT[j][c] ? C(P(AN(YT[j][c].name, { color: lum(y.color) < 90 ? DOC.white : undefined }), { al: D.AlignmentType.CENTER }), { fill: y.color }) : C(''))]
-          }))
-        });
-        let last = '';
-        for (const o of R) {
-          const g = groupName(o);
-          if (g !== last) { trs.push(new D.TableRow({ cantSplit: true, height: { value: 737, rule: D.HeightRule.ATLEAST }, children: [C(P(run(g, { b: true, pt: o.shared ? 13 : 12 })), { span: 3, fill: DOC.band }), ...Array.from({ length: n }, () => C('', { fill: DOC.band }))] })); last = g }
-          trs.push(new D.TableRow({
-            cantSplit: true, height: { value: 737, rule: D.HeightRule.ATLEAST }, children: [
-              C(P(run(o.code, { b: true, pt: 11 }))), C(P(run(stmt(o.code), { pt: 10, color: DOC.black })), { span: 2 }),
-              ...Array.from({ length: n }, (_, c) => { const k = []; Y.forEach((yi, j) => { const t = YT[j][c]; if (t && (t.out[pw] || []).includes(o.code)) k.push(run((k.length ? '   ' : '') + '●', { font: 'Arial Narrow', pt: 26, color: hex(S.years[yi].color) })) }); return C(P(k.length ? k : '', { al: D.AlignmentType.CENTER })) })]
-          }))
-        }
-        return new D.Table({ width: { size: TW, type: D.WidthType.DXA }, columnWidths: grid, layout: D.TableLayoutType.FIXED, borders: BORD(), rows: trs })
-      }
-      function packLanes(items) { const lanes = []; for (const it of [...items].sort((a, b) => a.start - b.start)) { let l = lanes.find(L => L.every(x => x.start + x.len <= it.start || it.start + it.len <= x.start)); if (!l) lanes.push(l = []); l.push(it) } return lanes.length ? lanes : [[]] }
-      function calendarKids() {
-        const D = W(), o = offs(), maxW = Math.max(...S.terms.map(t => +t.weeks || 0)), labW = 2400, wkW = Math.floor((TW - labW) / maxW);
-        const AN = (t, o = {}) => run(t, { font: 'Arial Narrow', pt: 13, ...o });
-        const kids = [P(run(`${S.faculty} - SCOPE AND SEQUENCE${S.yt ? ' ' + S.yt : ''}`, { b: true, pt: 12 }), { after: 160 })];
-        S.terms.forEach((tm, ti) => {
-          const Wk = +tm.weeks; if (!Wk) return; const off = o[ti], trs = [];
-          trs.push(new D.TableRow({ tableHeader: true, height: { value: 440, rule: D.HeightRule.ATLEAST }, children: [C(P(run(`Term ${ti + 1}`, { b: true, pt: 12 })), { fill: DOC.band }), ...Array.from({ length: Wk }, (_, w) => C([P(AN(`Week ${w + 1}`, { b: true }), { al: D.AlignmentType.CENTER }), ...(tm.start ? [P(AN(wkDate(ti, w), { pt: 10 }), { al: D.AlignmentType.CENTER })] : [])], { fill: DOC.band }))] }));
-          const lane = (label, items, fillOf, txtOf, colOf, small) => packLanes(items.filter(it => it.start < off + Wk && it.start + it.len > off)).forEach((L, li) => {
-            const cells = [C(P(li ? '' : AN(label, { pt: small ? 11 : 15, color: small ? DOC.muted : undefined }), { al: D.AlignmentType.RIGHT }))]; let w = 0;
-            for (const sg of L.map(it => ({ it, s: Math.max(it.start, off) - off, e: Math.min(it.start + it.len, off + Wk) - off })).sort((a, b) => a.s - b.s)) {
-              while (w < sg.s) { cells.push(C('')); w++ }
-              cells.push(C(P(AN((sg.it.start < off ? '↳ ' : '') + txtOf(sg.it), { color: colOf(sg.it) }), { al: D.AlignmentType.CENTER }), { span: sg.e - sg.s, fill: fillOf(sg.it) })); w = sg.e
-            }
-            while (w < Wk) { cells.push(C('')); w++ } trs.push(new D.TableRow({ cantSplit: true, height: { value: small ? 420 : 470, rule: D.HeightRule.ATLEAST }, children: cells }))
-          });
-          const evFill = e => { const c = evColour(e); return e.kind === 'assess' || e.y < 0 ? c : '#' + tint(c, .4) }, evCol = e => e.y < 0 || lum(evColour(e)) < 90 && e.kind === 'assess' ? DOC.white : DOC.black;
-          visY().forEach(yi => { const y = S.years[yi], T = yTopics(yi); lane(y.label, T, t => '#' + tint(y.color, T.indexOf(t) % 2 ? .55 : 1), t => t.name, () => lum(y.color) < 90 ? DOC.white : DOC.black) });
-          lane('Assessments & events', visEvents(), evFill, e => `${e.name} (${e.y < 0 ? 'whole school' : S.years[e.y]?.label || ''})`, evCol, true);
-          kids.push(new D.Table({ width: { size: labW + wkW * Wk, type: D.WidthType.DXA }, columnWidths: [labW, ...Array(Wk).fill(wkW)], layout: D.TableLayoutType.FIXED, borders: BORD(), rows: trs }), P('', { after: 100 }))
-        });
-        return kids
-      }
-      /* Scope: one A3 table in the faculty template style (logo top-left, Arial Narrow headings, grey bands, coloured cells, black borders) */
-      function scopeTable() {
-        const D = W(), o = offs(), Y = visY(), maxW = Math.max(1, ...S.terms.map(t => +t.weeks || 0)), labW = 3700, wkW = Math.floor((TW - labW) / maxW), grid = [labW, ...Array(maxW).fill(wkW)];
-        const AN = (t, x = {}) => run(t, { font: 'Arial Narrow', pt: 15, ...x }), H = v => ({ value: v, rule: D.HeightRule.ATLEAST }), trs = [];
-        trs.push(new D.TableRow({
-          tableHeader: true, height: H(440), children: [
-            C(logoPara(D), { fill: DOC.white }),
-            ...Array.from({ length: maxW }, (_, w) => C(P(AN(`Week ${w + 1}`), { al: D.AlignmentType.CENTER }), { fill: DOC.white }))]
-        }));
-        S.terms.forEach((tm, ti) => {
-          const Wk = +tm.weeks || 0; if (!Wk) return; const off = o[ti];
-          trs.push(new D.TableRow({
-            cantSplit: true, height: H(560), children: [C(P([run(`Term ${ti + 1}`, { b: true, pt: 13 }), ...(tm.start ? [run(`   from Mon ${wkDate(ti, 0)}`, { pt: 10 })] : [])])),
-            ...Array.from({ length: maxW }, (_, w) => C(P(w < Wk && tm.start ? AN(wkDate(ti, w), { pt: 12 }) : '', { al: D.AlignmentType.CENTER }), { fill: DOC.band }))]
-          }));
-          const lane = (label, items, fillOf, txtOf, colOf, pt = 15) => packLanes(items.filter(it => it.start < off + Wk && it.start + it.len > off)).forEach((L, li) => {
-            const cells = [C(P(li ? '' : label, { al: D.AlignmentType.RIGHT }))]; let w = 0;
-            for (const sg of L.map(it => ({ it, s: Math.max(it.start, off) - off, e: Math.min(it.start + it.len, off + Wk) - off })).sort((a, b) => a.s - b.s)) {
-              while (w < sg.s) { cells.push(C('')); w++ }
-              cells.push(C(P(AN((sg.it.start < off ? '↳ ' : '') + txtOf(sg.it), { color: colOf(sg.it), pt }), { al: D.AlignmentType.CENTER }), { span: sg.e - sg.s, fill: fillOf(sg.it) })); w = sg.e
-            }
-            while (w < maxW) { cells.push(C('', { fill: w >= Wk ? DOC.band : undefined })); w++ }
-            trs.push(new D.TableRow({ cantSplit: true, height: H(pt < 15 ? 560 : 640), children: cells }))
-          });
-          Y.forEach(yi => { const y = S.years[yi], T = yTopics(yi); lane([AN(y.label + ' - '), run('●', { font: 'Arial Narrow', pt: 19, color: hex(y.color) })], T, () => y.color, t => t.name, () => lum(y.color) < 90 ? DOC.white : DOC.black) });
-          const evFill = e => { const c = evColour(e); return e.kind === 'assess' || e.y < 0 ? c : '#' + tint(c, .4) };
-          lane([AN('Assessments & events')], visEvents(), evFill, e => `${e.name}${e.y < 0 ? '' : ` (${S.years[e.y]?.label || ''})`}`, e => e.y < 0 || lum(evColour(e)) < 90 && e.kind === 'assess' ? DOC.white : DOC.black, 11)
-        });
-        return new D.Table({ width: { size: TW, type: D.WidthType.DXA }, columnWidths: grid, layout: D.TableLayoutType.FIXED, borders: BORD(), rows: trs })
-      }
-      function scopeOnlyDoc() {
-        const D = W(), F = [...new Set(visY().map(famOfY))], mid = F.length === 1 ? famName(F[0]).toUpperCase() + ' ' : '';
-        return new D.Document({
-          creator: 'Curriculum Planner', title: `${S.faculty} scope and sequence ${S.yt}`, styles: { default: { document: { run: { font: 'Arial', size: 22 } } } },
-          sections: [{ properties: { page: PAGE() }, children: [P(run(` ${S.faculty} - ${mid}SCOPE AND SEQUENCE${S.yt ? ' ' + S.yt : ''}`, { b: true, pt: 12 }), { after: 160 }), scopeTable()] }]
-        })
-      }
-      /* ===== Scope in the faculty template (A3, one year group per page) ===== */
-      const X = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-      const xr = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/><w:bCs/>' : ''}${o.i ? '<w:i/><w:iCs/>' : ''}${o.caps ? '<w:caps/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`;
-      const xp = (runs, jc = 'center') => `<w:p><w:pPr><w:jc w:val="${jc}"/></w:pPr>${runs}</w:p>`;
-      const xc = (w, body, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span > 1 ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.vm === 'r' ? '<w:vMerge w:val="restart"/>' : o.vm ? '<w:vMerge/>' : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${body || '<w:p/>'}</w:tc>`;
-      const xtr = (cells, h) => `<w:tr><w:trPr><w:cantSplit/>${h ? `<w:trHeight w:val="${h}"/>` : ''}</w:trPr>${cells}</w:tr>`;
-      /* outcome rows take the Key Terms tier colours in turn: blue, pink, peach */
-      const TWX = 22713, LAB = [1423, 1048, 1435, 1466];
-      /* which outcome rows a year group shows: one per ability level that has outcomes; identical levels share a row */
-      function outcomeRowsFor(yi) {
-        const f = famOfY(yi), T = yTopics(yi), strip = a => a.filter(c => c !== WM.code); const rows = [];
-        for (const pw of ypw(yi).map(p => p.id)) {
-          const lists = T.map(t => strip(tOut(t, pw))); if (!lists.some(l => l.length)) continue; const key = JSON.stringify(lists); const same = rows.find(r => r.key === key);
-          if (same) same.labels.push(pwName(pw, f)); else rows.push({ key, labels: [pwName(pw, f)], pw, lists })
-        }
-        if (!rows.length) rows.push({ labels: [hasPW(f) ? 'Core' : 'Outcomes'], pw: 'core', lists: T.map(() => []) }); return rows
-      }
-      function termTable(yi, ti) {
-        const Wk = +S.terms[ti].weeks || 0, off = offs()[ti], y = S.years[yi], T = yTopics(yi);
-        const ww = Math.floor((TWX - 5372) / Wk), W = Array.from({ length: Wk }, (_, i) => i < Wk - 1 ? ww : TWX - 5372 - ww * (Wk - 1)), grid = [...LAB, ...W];
-        const segs = (items, fill, body) => {
-          const out = []; let w = 0; for (const sg of items.map(it => ({ it, s: Math.max(it.start, off) - off, e: Math.min(it.start + it.len, off + Wk) - off })).sort((a, b) => a.s - b.s)) {
-            while (w < sg.s) { out.push(xc(W[w], '', { fill })); w++ } const wid = W.slice(sg.s, sg.e).reduce((a, b) => a + b, 0); out.push(xc(wid, body(sg.it, sg.it.start < off), { span: sg.e - sg.s, fill })); w = sg.e
-          }
-          while (w < Wk) { out.push(xc(W[w], '', { fill })); w++ } return out.join('')
-        };
-        const inTerm = a => a.filter(it => it.start < off + Wk && it.start + it.len > off);
-        const tl = packLanes(inTerm(T)), ORows = outcomeRowsFor(yi), evL = packLanes(inTerm(S.events.filter(e => e.y === yi || e.y < 0)));
-        const yNum = (y.label.match(/\d+/) || [y.label])[0], big = (t) => xp(xr(t, { b: true, color: DOC.white, sz: t.length > 1 ? 72 : 96 }));
-        let first = true; const lead = () => { const r = first ? xc(LAB[0], big(yNum), { vm: 'r', fill: DOC.slate }) + xc(LAB[1], big(String(ti + 1)), { vm: 'r', fill: DOC.slate }) : xc(LAB[0], '', { vm: 'c', fill: DOC.slate }) + xc(LAB[1], '', { vm: 'c', fill: DOC.slate }); first = false; return r };
-        const label = (t, fill, o = {}) => xc(LAB[2] + LAB[3], o.body ?? xp(xr(t, { b: true, caps: true, color: o.color })), { span: 2, fill, vm: o.vm });
-        const focusH = Math.max(900, 1984 - 300 * (ORows.length - 1));
-        let rows = xtr(xc(LAB[0], xp(xr('Year', { b: true, caps: true, color: DOC.white })), { fill: DOC.slate }) + xc(LAB[1], xp(xr('Term', { b: true, caps: true, color: DOC.white })), { fill: DOC.slate }) + xc(LAB[2] + LAB[3], '', { span: 2, fill: DOC.slate }) + W.map((w, i) => xc(w, xp(xr(`Week ${i + 1}`, { b: true, color: DOC.white })), { fill: DOC.slate })).join(''));
-        tl.forEach(L => {
-          rows += xtr(lead() + label('Unit title', DOC.grey) + segs(L, DOC.grey, (t, cont) => xp(xr((cont ? '↳ ' : '') + t.name, { b: true }))));
-          rows += xtr(lead() + label('Subtopic focus', DOC.white) + segs(L, DOC.white, t => (t.focus || '').split('\n').filter(x => x.trim()).map(x => xp(xr(x, { sz: 18 }))).join('') || '<w:p/>'), focusH);
-          ORows.forEach((o, j) => {
-            const OC = DOC.tiers[j % 3]; rows += xtr(lead() + xc(LAB[2], j ? '' : xp(xr('Outcomes', { b: true, caps: true, color: DOC.white })), { vm: ORows.length > 1 ? (j ? 'c' : 'r') : undefined, fill: DOC.slate }) + xc(LAB[3], xp(xr(o.labels.join(' / '), { b: true, caps: true, sz: 16 })), { fill: OC }) +
-              segs(L, OC, t => { const codes = o.lists[T.indexOf(t)] || []; return xp(xr(codes.join(', '), { caps: true, sz: 16 })) }))
-          })
-        });
-        evL.forEach((L, li) => { rows += xtr(lead() + label('Assessment & Events', DOC.white, { vm: evL.length > 1 ? (li ? 'c' : 'r') : undefined, body: li ? '<w:p/>' : undefined }) + segs(L, DOC.white, e => xp(xr(e.name + (e.y < 0 ? ' (whole school)' : ''), { b: e.kind === 'assess', i: e.kind !== 'assess' }))), 454) });
-        return `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${TWX}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>${rows}</w:tbl>`
-      }
-      /* template.docx: page 1 holds {{SCOPE}} (the A3 scope pages, scope header) and page 2 holds {{UNIT}} (A4 unit overview and program pages, program header).
-         Page settings and header files are read from the template itself, so it survives being edited and re-saved in Word, which renumbers
-         relationship ids, renames parts and splits text into several runs. {{T1}} and {{T2}} in the headers become the document titles. */
-      const fillPh = (xml, map) => WordTemplate.fillPlaceholders(xml, map);
-      async function openTemplate() {
-        if (!window.JSZip) throw new Error('zip library not loaded');
-        return WordTemplate.open(await templateBytes(), window.JSZip)
-      }
-      const setDoc = (T, body, sect) => T.setDocument(body, sect);
-      /* titles into every header part; parts the output doesn't show are harmless */
-      const setTitles = (T, t1, t2) => T.setTitles(t1, t2);
-      const withHeader = (sect, rid) => WordTemplate.withHeader(sect, rid);
-      const addRels = (T, xml) => T.addRelationships(xml);
-      const outBlob = T => T.toBlob();
-      const docTitle = () => `${S.school} ${titleCase(S.faculty)}`.trim();
-      const scopeTitles = () => [docTitle() + ' Scope', visY().map(i => S.years[i].label).join(' – ') + (S.yt ? ` (${S.yt})` : '')];
-      /* ===== Unit overview (A4 landscape), laid out like the faculty unit overview page ===== */
-      function unitTable(t) {
-        const y = S.years[t.y], ov = ovOf(t), P = ypw(t.y), UG = [1696, 9756, 2291, 2291], UW = 16034;
-        const codes = [...new Set(P.flatMap(p => (t.out[p.id] || [])))].filter(c => c !== WM.code && BY[c]);
-        const tag = c => { const o = BY[c], w = P.filter(p => tOut(t, p.id).includes(c)).map(p => p.name), bits = []; if (o?.k === 'P') bits.push(o.tags.join(', ')); if (P.length > 1 && w.length < P.length) bits.push(w.join(' / ')); return bits.join(' · ') };
-        const cellW = (w, body, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="${o.pct ? 'pct' : 'dxa'}"/>${o.span > 1 ? `<w:gridSpan w:val="${o.span}"/>` : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}${o.mar0 ? '<w:tcMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>' : ''}${o.vc ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr>${body || '<w:p/>'}</w:tc>`;
-        const P_ = (runs, jc) => `<w:p>${jc ? `<w:pPr><w:jc w:val="${jc}"/></w:pPr>` : ''}${runs}</w:p>`;
-        const lab = (t, fill, o = {}) => cellW(o.w || UG[0], P_(xr(t, { b: true, color: o.ink || DOC.white }), o.jc || 'right'), { fill, vc: true, span: o.span });
-        const tr = c => `<w:tr>${c}</w:tr>`, navy = () => tr(cellW(UW, '', { span: 4, fill: DOC.navy }));
-        const tail = '<w:p><w:pPr><w:spacing w:after="0" w:line="120" w:lineRule="exact"/><w:rPr><w:sz w:val="4"/></w:rPr></w:pPr></w:p>';
-        const ntbl = (style, grid, rows, extra = '') => `<w:tbl><w:tblPr><w:tblStyle w:val="${style}"/><w:tblW w:w="5000" w:type="pct"/>${extra}<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${grid.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>${rows}</w:tbl>`;
-        /* outcomes */
-        const OG = [2338, 10649, 1341];
-        const orows = tr(cellW(816, '<w:p/>', { pct: 1 }) + cellW(3716, P_(xr('A student:')), { pct: 1 }) + cellW(468, '<w:p/>', { pct: 1 })) + codes.map((c, i) => tr(cellW(816, P_(xr(`${i + 1}.) `) + xr(c, { b: true })), { pct: 1 }) + cellW(3716, P_(xr(stmt(c))), { pct: 1 }) + cellW(468, P_(xr(tag(c), { sz: 16 })), { pct: 1 }))).join('');
-        /* pathway descriptions: the group's pathways that have text (all of them if none do) */
-        let PD = P.filter(p => (ov.desc[p.id] || '').trim()); if (!PD.length) PD = P;
-        const prow = PD.map((p, i) => tr(lab(p.name, DOC.orange, { ink: DOC.black }) + cellW(UW - UG[0], (ov.desc[p.id] || '').split('\n').map(l => P_(xr(l, { sz: 18 }))).join('') || '<w:p/>', { span: 3, fill: i % 2 ? undefined : DOC.grey }))).join('');
-        /* background knowledge, four across with bullets */
-        const bg = ov.bg.split('\n').map(x => x.trim()).filter(Boolean), nR = Math.max(1, Math.ceil(bg.length / 4));
-        const bul = x => `<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr><w:ind w:left="306"/><w:rPr><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr></w:pPr>${xr(x, { sz: 18 })}</w:p>`;
-        const brows = Array.from({ length: nR }, (_, r) => tr([0, 1, 2, 3].map(k => cellW(1250, bg[r * 4 + k] ? bul(bg[r * 4 + k]) : '<w:p/>', { pct: 1 })).join(''))).join('');
-        /* key terms */
-        const KG = [978, UW - 978], krows = [['Tier 1:', ov.t1, DOC.tiers[0]], ['Tier 2:', ov.t2, DOC.tiers[1]], ['Tier 3:', ov.t3, DOC.tiers[2]]].map(([l, v, f]) => tr(cellW(KG[0], P_(xr(l, { b: true, sz: 18 }), 'right'), { fill: f, vc: true }) + cellW(KG[1], P_(xr(v || '', { sz: 18 })), { fill: f, vc: true }))).join('');
-        const noB = '<w:tblBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tblBorders>';
-        const rows = [
-          tr(lab('Unit:', DOC.blue) + cellW(UG[1], P_(xr(t.name, { b: true })), { fill: DOC.grey, vc: true }) + lab('Year:', DOC.blue, { w: UG[2] }) + cellW(UG[3], P_(xr((y.label.match(/\d+/) || [y.label])[0])), { fill: DOC.grey, vc: true })),
-          navy(),
-          tr(lab('Outcomes:', DOC.red) + cellW(UW - UG[0], ntbl('CCOutcomes', OG, orows) + tail, { span: 3, mar0: true })),
-          navy(),
-          tr(lab('Pathway', DOC.orange, { ink: DOC.black, jc: 'center' }) + cellW(UW - UG[0], P_(xr('Description', { b: true })), { span: 3, fill: DOC.orange })),
-          prow, navy(),
-          tr(lab('Background Knowledge', DOC.blue, { w: UW, span: 4, jc: 'center' })),
-          tr(cellW(UW, ntbl('CCBackgroundKnowledge', [3958, 3958, 3959, 3959], brows) + tail, { span: 4, mar0: true })),
-          tr(lab('Key Terms', DOC.red, { w: UW, span: 4, jc: 'center' })),
-          tr(cellW(UW, ntbl('TableGrid', KG, krows, noB).replace('<w:tblW w:w="5000" w:type="pct"/>', `<w:tblW w:w="${UW}" w:type="dxa"/>`) + tail, { span: 4, mar0: true }))].join('');
-        return `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${UW}" w:type="dxa"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${UG.map(g => `<w:gridCol w:w="${g}"/>`).join('')}</w:tblGrid>${rows}</w:tbl><w:p/>`
-      }
-      /* ===== Program .docx: unit overview page, then the teaching table and evaluation, like the faculty program ===== */
-      const PG_W = [1761, 2130, 10264, 1879];
-      const imgDims = url => new Promise(ok => { const im = new Image(); im.onload = () => ok({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => ok({ w: 600, h: 400 }); im.src = url });
-      function pgCellXml(w, text, pics, opt = {}) {
-        const ps = String(text || '').split('\n').map(l => `<w:p><w:pPr><w:spacing w:after="40"/>${opt.jc ? `<w:jc w:val="${opt.jc}"/>` : ''}</w:pPr>${l ? `<w:r>${opt.rpr || ''}<w:t xml:space="preserve">${X(l)}</w:t></w:r>` : ''}</w:p>`);
-        if (!(text || '').trim()) ps.length = 0;
-        for (const p of pics || []) ps.push(`<w:p><w:pPr><w:spacing w:after="60"/></w:pPr><w:r>${p}</w:r></w:p>`);
-        if (!ps.length) ps.push('<w:p/>');
-        return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${opt.shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${opt.shd}"/>` : ''}${opt.v ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr>${ps.join('')}</w:tc>`
-      }
-      function pgWide(text, fill, white) { return `<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${PG_W.reduce((a, b) => a + b)}" w:type="dxa"/><w:gridSpan w:val="4"/><w:shd w:val="clear" w:color="auto" w:fill="${fill}"/></w:tcPr><w:p><w:pPr><w:keepNext/><w:spacing w:after="40"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/>${white ? `<w:color w:val="${DOC.white}"/>` : ''}</w:rPr><w:t xml:space="preserve">${X(text)}</w:t></w:r></w:p></w:tc></w:tr>` }
-      let DOCPR = 2000;
-      async function progParts(t, tag = '') {
-        const P = ypw(t.y), pr = t.prog || [], media = []; let n = 0; const evRid = 'rIdEval' + tag;
-        const pic = async (id, colW) => {
-          const url = IMG.get(id); if (!url) return null; const { w, h } = await imgDims(url), max = Math.min((colW - 220) * 635, 5 * 914400), k = Math.min(1, max / (w * 9525), (3.5 * 914400) / (h * 9525)), cx = Math.round(w * 9525 * k), cy = Math.round(h * 9525 * k);
-          n++; const pid = ++DOCPR, rid = 'rIdPg' + tag + '_' + n, ext = /^data:image\/png/.test(url) ? 'png' : 'jpeg', name = 'pg' + tag + '_' + n + '.' + ext; media.push({ rid, name, b64: url.split(',')[1] });
-          return `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="Picture ${pid}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${pid}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`
-        };
-        const W = `<w:rPr><w:b/><w:bCs/><w:color w:val="${DOC.white}"/></w:rPr>`, hd = ['Sign off (Registration)', 'Teaching Content', 'Teaching Examples', 'Resources/ Extension Activities/ Adjustments'];
-        let rows = `<w:tr><w:trPr><w:trHeight w:val="653"/><w:tblHeader/></w:trPr>${hd.map((x, i) => pgCellXml(PG_W[i], x, [], { shd: DOC.navy, jc: 'center', rpr: W, v: 1 })).join('')}</w:tr>`;
-        const known = new Set(P.map(p => p.id)), groups = [...P.map(p => [p.name, pr.filter(b => b.pw === p.id)]), ['Other pathways', pr.filter(b => !known.has(b.pw))]].filter(g => g[1].length);
-        for (const [name, blocks] of groups) {
-          rows += pgWide(name, DOC.blue, true);
-          for (const b of blocks) {
-            rows += pgWide((b.sc || 'Success criterion') + (b.code ? ` (${b.code})` : ''), DOC.bandSC);
-            for (const r of b.rows) {
-              const cells = [pgCellXml(PG_W[0], '', [])];
-              for (const [i, k] of PGF.entries()) { const pics = []; for (const id of r.im?.[k] || []) { const x = await pic(id, PG_W[i + 1]); if (x) pics.push(x) } cells.push(pgCellXml(PG_W[i + 1], r[k], pics)) }
-              rows += `<w:tr>${cells.join('')}</w:tr>`
-            }
-          }
-        }
-        if (!groups.length) rows += `<w:tr>${PG_W.map(w => pgCellXml(w, '', [])).join('')}</w:tr>`;
-        const teach = `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="${PG_W.reduce((a, b) => a + b)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(e => `<w:${e} w:val="single" w:sz="4" w:space="0" w:color="${DOC.border}"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${PG_W.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows}</w:tbl>`;
-        const B = '<w:tcBorders>' + ['top', 'left', 'bottom', 'right'].map(e => `<w:${e} w:val="single" w:sz="8" w:space="0" w:color="${DOC.borderLight}"/>`).join('') + '</w:tcBorders>', TW = PG_W.reduce((a, b) => a + b);
-        const evalT = `<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="04A0"/></w:tblPr><w:tblGrid><w:gridCol w:w="${TW}"/></w:tblGrid>
- <w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${TW}" w:type="dxa"/>${B}<w:shd w:val="clear" w:color="auto" w:fill="${DOC.navy}"/></w:tcPr><w:p><w:pPr><w:keepNext/><w:spacing w:before="40" w:after="40"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/><w:color w:val="${DOC.white}"/></w:rPr><w:t>Evaluation</w:t></w:r></w:p></w:tc></w:tr>
- <w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="1357"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${TW}" w:type="dxa"/>${B}</w:tcPr><w:p><w:pPr><w:spacing w:before="60"/></w:pPr>${evalURL(t) ? `<w:hyperlink r:id="${evRid}" w:history="1"><w:r><w:rPr><w:color w:val="${DOC.link}"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${X(S.eval.text || 'Program evaluation')}</w:t></w:r></w:hyperlink>` : ''}</w:p><w:p/></w:tc></w:tr></w:tbl>`;
-        const SW = [2600, 7434, 1200, 4800], lab = (w, x) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${B}<w:shd w:val="clear" w:color="auto" w:fill="${DOC.navy}"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:rPr><w:b/><w:bCs/><w:color w:val="${DOC.white}"/></w:rPr><w:t>${x}</w:t></w:r></w:p></w:tc>`, blank = w => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${B}</w:tcPr><w:p/></w:tc>`;
-        const sign = `<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="04A0"/></w:tblPr><w:tblGrid>${SW.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${['Teacher sign off', 'Head Teacher sign off'].map(x => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="680"/></w:trPr>${lab(SW[0], x)}${blank(SW[1])}${lab(SW[2], 'Date')}${blank(SW[3])}</w:tr>`).join('')}</w:tbl>`;
-        const body = unitTable(t) + '<w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>' + teach + '<w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>' + evalT + '<w:p><w:pPr><w:keepNext/><w:spacing w:after="0"/></w:pPr></w:p>' + sign;
-        return { body, media, evRid, evURL: evalURL(t) }
-      }
-      const partRels = parts => parts.map(p => p.media.map(m => `<Relationship Id="${m.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.name}"/>`).join('') + (p.evURL ? `<Relationship Id="${p.evRid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${X(p.evURL)}" TargetMode="External"/>` : '')).join('');
-      async function progBlob(t) {
-        const T = await openTemplate(), p = await progParts(t);
-        setDoc(T, p.body, T.unitSect); for (const m of p.media) T.zip.file('word/media/' + m.name, m.b64, { base64: true });
-        await addRels(T, partRels([p])); await setTitles(T, docTitle(), 'Program – ' + t.name); return outBlob(T)
-      }
-      async function unitBlob(t) {
-        const T = await openTemplate(); setDoc(T, unitTable(t), T.unitSect);
-        await setTitles(T, docTitle(), 'Unit Overview' + (S.yt ? ` (${S.yt})` : '')); return outBlob(T)
-      }
-      const spacerP = '<w:p><w:pPr><w:spacing w:after="0" w:line="160" w:lineRule="exact"/><w:rPr><w:sz w:val="4"/></w:rPr></w:pPr></w:p>';
-      function scopeBody() { const Y = visY(); return Y.map((yi, k) => S.terms.map((t, ti) => +t.weeks ? termTable(yi, ti) : '').filter(Boolean).join(spacerP) + (k < Y.length - 1 ? '<w:p><w:pPr><w:spacing w:after="0"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>' : spacerP)).join('') }
-      const titleCase = t => t.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
-      /* ===== Pack: A3 scope first, then for each topic its unit overview and program (A4 landscape, own header) ===== */
-      const packTopics = () => visY().flatMap(yi => S.topics.filter(t => t.y === yi).sort((a, b) => a.start - b.start || a.name.localeCompare(b.name)));
-      const sectP = sect => `<w:p><w:pPr><w:spacing w:after="0"/>${sect}</w:pPr></w:p>`;
-      async function packBlob() {
-        const T = await openTemplate(), topics = packTopics(), parts = []; for (const [k, t] of topics.entries()) parts.push(await progParts(t, 'k' + k));
-        /* one copy of the program header per topic so each carries its own title */
-        const hName = T.unitHeader || T.scopeHeader, hFile = hName && T.zip.file(hName), sectU = k => hFile ? withHeader(T.unitSect, 'rIdHP' + k) : T.unitSect;
-        let body = scopeBody(), last = T.scopeSect;
-        if (topics.length) { body += sectP(T.scopeSect); parts.forEach((p, k) => { body += p.body + (k < topics.length - 1 ? sectP(sectU(k)) : '') }); last = sectU(topics.length - 1) }
-        setDoc(T, body, last);
-        for (const p of parts) for (const m of p.media) T.zip.file('word/media/' + m.name, m.b64, { base64: true });
-        let rels = partRels(parts);
-        if (hFile && topics.length) {
-          const hx = await hFile.async('string'), hr = T.zip.file(hName.replace(/^word\//, 'word/_rels/') + '.rels'), hrx = hr ? await hr.async('string') : null;
-          topics.forEach((t, k) => { T.zip.file(`word/headerP${k}.xml`, fillPh(hx, { T1: X(docTitle()), T2: X('Program – ' + t.name) })); if (hrx) T.zip.file(`word/_rels/headerP${k}.xml.rels`, hrx) });
-          rels += topics.map((t, k) => `<Relationship Id="rIdHP${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="headerP${k}.xml"/>`).join('');
-          T.zip.file('[Content_Types].xml', (await T.zip.file('[Content_Types].xml').async('string')).replace('</Types>', topics.map((t, k) => `<Override PartName="/word/headerP${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>`).join('') + '</Types>'))
-        }
-        await addRels(T, rels); await setTitles(T, ...scopeTitles());
-        return { blob: await outBlob(T), n: topics.length }
-      }
+      const wordExporter = new WordExporter({
+        getPlan: () => planStore.plan, getLogoBytes: () => LOGO_BYTES, templateBytes, IMG, PGF, W, hex, lum,
+        famYears, yTopics, nCols, rows, groupName, stmt, offs, wkDate, visY,
+        visEvents, evColour, famOfY, famName, ypw, tOut, WM, BY, hasPW,
+        pwName, ovOf, evalURL, overData, span, COURSES, famsUsed, levels, sheetTitle
+      });
+      const { openTemplate, fillPh, unitTable, scopeBody, scopeTemplateBlob,
+        unitBlob, progBlob, packBlob, exportParts, scopeDoc, titleCase } = wordExporter;
       document.addEventListener('click', async e => {
         const b = e.target.closest('[data-dlpack]'); if (!b) return;
         if (!window.JSZip) { status('The Word builder is still loading. Try again in a moment.'); return }
         if (!visY().length) { status('Show at least one year group first'); return }
         try {
           status('Building the pack…'); const { blob, n } = await packBlob();
-          const name = `${titleCase(S.faculty)} Pack ${visY().map(i => S.years[i].label).join(' ')} ${(S.yt || '').replace('/', '-')}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx';
+          const name = `${titleCase(planStore.plan.faculty)} Pack ${visY().map(i => planStore.plan.years[i].label).join(' ')} ${(planStore.plan.yt || '').replace('/', '-')}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx';
           await saveFile(name, blob); status(`Pack ready: scope plus ${n} unit overview${n === 1 ? '' : 's'} and program${n === 1 ? '' : 's'}`)
         } catch (err) { docErr(err) }
       });
-      async function scopeTemplateBlob() { const T = await openTemplate(); setDoc(T, scopeBody(), T.scopeSect); await setTitles(T, ...scopeTitles()); return outBlob(T) }
-      function overviewKids() {
-        const D = W(), kids = [P(run(`${S.faculty} - TOPIC OVERVIEW${S.yt ? ' ' + S.yt : ''}`, { b: true, pt: 12 }), { after: 160 })];
-        const list = cs => cs.length ? cs.map(c => P([run(c + '  ', { b: true, pt: 10 }), run(stmt(c), { pt: 10 })], { after: 60 })) : [P('')];
-        const asCore = [P(run('As Core', { pt: 10, color: DOC.muted }))];
-        overData().forEach(({ y, used, rows: r, ev }) => {
-          const cw = Math.floor((TW - 4800) / used.length), cols = [3000, 1800, ...used.map(() => cw)];
-          const head = ['Topic', 'When', ...used.map(p => p.name)];
-          kids.push(P([run(y.label, { b: true, pt: 13 }), run('   ' + (COURSES[y.course]?.name || y.course), { pt: 11, color: DOC.muted })], { before: 200, after: 100 }));
-          kids.push(new D.Table({
-            width: { size: TW, type: D.WidthType.DXA }, columnWidths: cols, layout: D.TableLayoutType.FIXED, borders: BORD(), rows: [
-              new D.TableRow({ tableHeader: true, height: { value: 440, rule: D.HeightRule.ATLEAST }, children: head.map(h => C(P(run(h, { b: true, pt: 11 })), { fill: DOC.band })) }),
-              ...r.map(x => new D.TableRow({ cantSplit: true, children: [C(P(run(`${x.i + 1}. ${x.t.name}`, { font: 'Arial Narrow', pt: 14, color: lum(y.color) < 90 ? DOC.white : DOC.black })), { fill: y.color }), C([P(run(span(x.t.start, x.t.len), { pt: 10 })), P(run(`${x.t.len} weeks`, { pt: 9, color: DOC.muted }))]), ...used.map(p => C(x.by[p.id].length || p.id === 'core' || p.id === 'LS' ? list(x.by[p.id]) : asCore, { v: D.VerticalAlign.TOP }))] }))]
-          }));
-          if (ev.length) kids.push(P([run('Assessments and events: ', { b: true, pt: 10 }), run(ev.map(e => `${e.name} (${span(e.start, e.len)})`).join('   ·   '), { pt: 10 })], { before: 100 }))
-        });
-        return kids
-      }
-      function exportParts() {
-        const parts = []; for (const f of famsUsed()) for (const pw of levels(f)) { if (pw !== 'core' && !S.topics.some(t => famOfY(t.y) === f && tOut(t, pw).length)) continue; parts.push({ id: `m|${f}|${pw}`, label: `Mapping sheet – ${famName(f)}${hasPW(f) ? ' · ' + pwName(pw, f) : ''}`, f, pw }) }
-        parts.push({ id: 'cal', label: 'Term calendar (all year groups)' }, { id: 'over', label: 'Topic overview' }); return parts
-      }
-      function scopeDoc(sel) {
-        const D = W(), parts = exportParts().filter(p => !sel || sel.includes(p.id)), sections = [];
-        /* paths identical to Core share one sheet */
-        const sig = (f, pw) => S.topics.filter(t => famOfY(t.y) === f).map(t => t.id + ':' + tOut(t, pw).join(',')).join('|');
-        for (const p of parts) {
-          if (p.f) {
-            if (p.pw !== 'core') { if (sig(p.f, p.pw) === sig(p.f, 'core') && parts.some(q => q.f === p.f && q.pw === 'core')) continue }
-            let tag = ''; if (hasPW(p.f)) { const same = p.pw === 'core' ? S.pathways.map(x => x.id).filter(k => k !== 'core').filter(k => parts.some(q => q.id === `m|${p.f}|${k}`) && sig(p.f, k) === sig(p.f, 'core')) : []; tag = p.pw === 'core' ? (same.length ? ['CORE', ...same.map(k => pwName(k).toUpperCase())].join(' / ') : '') : pwName(p.pw).toUpperCase() }
-            sections.push({ properties: { page: PAGE() }, children: [P(run(sheetTitle(p.f, tag), { b: true, pt: 12 }), { after: 160 }), mappingTable(p.f, p.pw)] })
-          }
-          else sections.push({ properties: { page: PAGE() }, children: p.id === 'cal' ? calendarKids() : overviewKids() })
-        }
-        return new D.Document({ creator: 'Curriculum Planner', title: `${S.faculty} scope and sequence ${S.yt}`, styles: { default: { document: { run: { font: 'Arial', size: 22 } } } }, sections })
-      }
       /* export dialog */
       function openExport() {
-        const parts = exportParts(), hid = S.years.filter(y => y.hidden).map(y => y.label); $('xopts').innerHTML = `<p class="note" style="margin:0 0 6px">Year groups included: <b>${esc(visY().map(i => S.years[i].label).join(', ') || 'none')}</b>${hid.length ? ` (hidden in the planner filter: ${esc(hid.join(', '))})` : ''}</p>` + parts.map(p => `<label class="ck" style="display:flex!important;margin:8px 0"><input type="checkbox" data-x="${p.id}" checked> ${esc(p.label)}</label>`).join(''); $('xmsg').textContent = '';
+        const parts = exportParts(), hid = planStore.plan.years.filter(y => y.hidden).map(y => y.label); $('xopts').innerHTML = `<p class="note" style="margin:0 0 6px">Year groups included: <b>${esc(visY().map(i => planStore.plan.years[i].label).join(', ') || 'none')}</b>${hid.length ? ` (hidden in the planner filter: ${esc(hid.join(', '))})` : ''}</p>` + parts.map(p => `<label class="ck" style="display:flex!important;margin:8px 0"><input type="checkbox" data-x="${p.id}" checked> ${esc(p.label)}</label>`).join(''); $('xmsg').textContent = '';
         const d = $('xd'); try { d.showModal() } catch (x) { d.setAttribute('open', '') }
       }
       const closeX = () => { const d = $('xd'); try { d.close() } catch (x) { d.removeAttribute('open') } };
@@ -1310,7 +840,7 @@
         if (!visY().length) { status('Show at least one year group first'); return }
         try {
           const blob = await scopeTemplateBlob();
-          const name = `${titleCase(S.faculty)} Scope ${visY().map(i => S.years[i].label).join(' ')} ${(S.yt || '').replace('/', '-')}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx';
+          const name = `${titleCase(planStore.plan.faculty)} Scope ${visY().map(i => planStore.plan.years[i].label).join(' ')} ${(planStore.plan.yt || '').replace('/', '-')}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx';
           await saveFile(name, blob)
         } catch (err) { docErr(err) }
       });
@@ -1320,12 +850,12 @@
         await logoReady;
         if (!W()) { $('xmsg').textContent = 'The Word builder is still loading. Try again in a moment.'; return }
         try {
-          $('xmsg').textContent = 'Building…'; const blob = await W().Packer.toBlob(scopeDoc(sel)); const name = `Scope and Sequence ${S.years.map(y => y.label.replace(/^Year\s*/, '')).join(' ')}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx';
+          $('xmsg').textContent = 'Building…'; const blob = await W().Packer.toBlob(scopeDoc(sel)); const name = `Scope and Sequence ${planStore.plan.years.map(y => y.label.replace(/^Year\s*/, '')).join(' ')}`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() + '.docx';
           if (await saveFile(name, blob)) closeX(); else $('xmsg').textContent = ''
         } catch (err) { console.error(err); $('xmsg').textContent = 'Could not build the Word file.' }
       };
       imgLoad();
-      window.__ssg = { IMG, progBlob, packBlob, evalURL, normalise, loadPlan, planJSON, unitTable, scopeTemplateBlob, scopeBody, scopeDoc, S: () => S, exportParts, suggest, setTemplate, fillPh, openTemplate, save, compact, freshPlan, planSchemaFile };
+      window.__ssg = { IMG, progBlob, packBlob, evalURL, normalise, loadPlan, planJSON, unitTable, scopeTemplateBlob, scopeBody, scopeDoc, S: () => planStore.plan, exportParts, suggest, setTemplate, fillPh, openTemplate, save, compact, freshPlan, planSchemaFile };
 
       /* ---------- start ---------- */
       updatePlanFileName();

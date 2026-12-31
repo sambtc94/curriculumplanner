@@ -1,6 +1,5 @@
 /**
- * Stores compact plan snapshots in browser storage and tracks undo history.
- * The planner owns the live plan; this class does not mutate it.
+ * Owns the current plan, compact browser autosave and undo snapshots.
  */
 class PlanStore {
   /**
@@ -13,7 +12,60 @@ class PlanStore {
     this.programFields = programFields;
     this.getStorage = getStorage;
     this.history = [];
+    this.plan = null;
+    this.saveTimer = 0;
+    this.fileTimer = 0;
+    this.files = null;
   }
+
+  /**
+   * Replaces the live plan after loading, undoing or cancelling an edit.
+   * @param {Object} plan - Normalized plan to use.
+   * @returns {Object} The supplied plan.
+   */
+  replace(plan) { this.plan = plan; return plan }
+
+  /**
+   * Connects file autosave to the current plan's browser autosave.
+   * @param {PlanFileService} files - Current plan file service.
+   * @returns {void}
+   */
+  connectFiles(files) { this.files = files }
+
+  /**
+   * Marks the plan dirty and schedules coalesced browser and file writes.
+   * @returns {void}
+   */
+  save() {
+    this.files.markDirty();
+    if (!this.saveTimer) this.saveTimer = setTimeout(() => this.writeNow(), 300);
+    if (this.files.handle) {
+      clearTimeout(this.fileTimer);
+      this.fileTimer = setTimeout(() => this.flushFile(), 1500);
+    }
+  }
+
+  /** Writes the current plan immediately, reporting storage failures. @returns {void} */
+  writeNow() {
+    this.saveTimer = 0;
+    try { this.write(this.plan) } catch (error) { console.error(error) }
+  }
+
+  /** Flushes a scheduled browser-storage write. @returns {void} */
+  flush() {
+    if (this.saveTimer) { clearTimeout(this.saveTimer); this.writeNow() }
+  }
+
+  /** Writes a dirty plan to its current file when no write is in progress. @returns {void} */
+  flushFile() {
+    if (this.files.handle && this.files.dirty && !this.files.busy) this.files.write(this.files.handle, true);
+  }
+
+  /**
+   * Restores and removes the latest undo snapshot.
+   * @returns {Object|null} Restored plan, or null when history is empty.
+   */
+  undo() { return this.history.length ? this.replace(JSON.parse(this.history.pop())) : null }
 
   /**
    * Reads the autosaved plan.
