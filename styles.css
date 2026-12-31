@@ -114,6 +114,8 @@ dialog::backdrop{background:var(--backdrop)}
 dialog .in{padding:18px;overflow:auto;max-height:90vh}
 #edin textarea{overflow-y:auto;min-height:64px}
 .f3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.topic-details{grid-template-columns:160px 200px 150px minmax(0,1fr)}
+@media(max-width:640px){.topic-details{grid-template-columns:repeat(2,minmax(0,1fr))}.topic-start{grid-column:1/-1}}
 .pwcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:8px}
 .pwc{border:1px solid var(--line);border-radius:10px;padding:10px}
 .pwc h4{margin:0 0 6px;font:700 14px Montserrat;display:flex;justify-content:space-between}
@@ -137,8 +139,20 @@ dialog .in{padding:18px;overflow:auto;max-height:90vh}
 .ovpw{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;margin-bottom:8px;align-items:start}
 .ovpw>label{background:var(--orange);color:var(--ink-on-colour);border-radius:6px;padding:9px 8px;text-align:right;margin:0;font-weight:700}
 .ovpw textarea{min-height:64px}.mini{min-height:32px;padding:4px 10px;font-size:13px;margin-top:4px}
-.ovt{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;align-items:center;border-radius:6px;padding:6px 8px;margin-bottom:6px}
-.ovt label{margin:0;color:var(--ink-on-colour);font-weight:700;text-align:right}.ovt input{background:var(--white);color:var(--ink-on-colour)}
+.ovt{display:grid;grid-template-columns:145px minmax(0,1fr);gap:8px;align-items:start;border-radius:6px;padding:8px;margin-bottom:6px}
+.ovt[data-tier=t1]{background:light-dark(#edf8fd,#1b3443)}
+.ovt[data-tier=t2]{background:light-dark(#fff0f2,#402832)}
+.ovt[data-tier=t3]{background:light-dark(#fff7e8,#403522)}
+.ovt>.ovtier-label{display:grid;margin:0;color:var(--ink);font-size:13px;line-height:1.3}
+.ovtier-label span{font-weight:400}
+@media(max-width:640px){.ovt{grid-template-columns:1fr}}
+.ovt input{background:var(--white);color:var(--ink-on-colour)}
+.ovlist-control{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ovitems{display:contents}
+.ovitem{position:relative;flex:0 1 auto;min-width:0;max-width:100%}
+.ovitem input{width:auto;max-width:100%;padding-right:44px}
+.ovitem button{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:38px;height:38px;min-height:0;padding:0;border:0;background:transparent;color:var(--ink-on-colour);font-size:22px;line-height:1}
+.ovitem button:hover,.ovitem button:focus-visible{background:#eaf4fb;color:var(--red)}
+.ov-add{margin:0}
 .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
 
 /* ===== Outcome mapping ===== */
